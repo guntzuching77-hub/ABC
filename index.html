@@ -1,11 +1,29 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Catatan CRUD</title>
 <link rel="stylesheet" href="/static/style.css"></head><body>
+<main class="app">
+<header class="app-header">
 <h1>Catatan</h1>
-<form id="f"><input type="hidden" id="id">
-<input id="title" placeholder="Judul" required>
-<textarea id="content" placeholder="Isi catatan" rows="3"></textarea>
-<button id="save">Simpan</button> <button type="button" id="cancel" hidden>Batal</button></form>
-<div id="list"></div>
+<p class="subtitle">Tulis, ubah, dan kelola catatanmu.</p>
+</header>
+<form id="f" class="note-form" aria-label="Form catatan"><input type="hidden" id="id">
+<div class="field">
+<label for="title">Judul</label>
+<input id="title" placeholder="Judul catatan" required autocomplete="off">
+</div>
+<div class="field">
+<label for="content">Isi catatan</label>
+<textarea id="content" placeholder="Tulis isi catatan di sini" rows="4"></textarea>
+</div>
+<div class="actions">
+<button id="save">Simpan</button>
+<button type="button" id="cancel" hidden>Batal</button>
+</div>
+</form>
+<section aria-label="Daftar catatan">
+<div id="list" aria-live="polite"></div>
+</section>
+</main>
 <script src="/static/app.js"></script></body></html>
