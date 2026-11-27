@@ -1,0 +1,4 @@
+body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem}
+input,textarea,button{font:inherit;padding:.5rem;margin:.25rem 0;width:100%;box-sizing:border-box}
+button{width:auto;cursor:pointer}.note{border:1px solid #ccc;border-radius:6px;padding:.75rem;margin:.75rem 0}
+.note h3{margin:0 0 .25rem}.note p{white-space:pre-wrap;margin:.25rem 0}

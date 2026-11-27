@@ -45,6 +45,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             return self.send(200, HTML, "text/html; charset=utf-8")
+        if self.path.startswith("/static/"):
+            f = (Path(__file__).parent / self.path.split("?")[0].lstrip("/")).resolve()
+            root = (Path(__file__).parent / "static").resolve()
+            if root in f.parents and f.is_file():
+                ct = {".css": "text/css", ".js": "text/javascript"}.get(f.suffix, "application/octet-stream")
+                return self.send(200, f.read_bytes(), ct + "; charset=utf-8")
+            return self.js(404, {"error": "not found"})
         if self.path == "/api/notes":
             with db() as c:
                 rows = c.execute("SELECT * FROM notes ORDER BY id DESC").fetchall()
