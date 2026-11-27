@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catatan CRUD</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem}
+input,textarea,button{font:inherit;padding:.5rem;margin:.25rem 0;width:100%;box-sizing:border-box}
+button{width:auto;cursor:pointer}.note{border:1px solid #ccc;border-radius:6px;padding:.75rem;margin:.75rem 0}
+.note h3{margin:0 0 .25rem}.note p{white-space:pre-wrap;margin:.25rem 0}
+</style></head><body>
+<h1>Catatan</h1>
+<form id="f"><input type="hidden" id="id">
+<input id="title" placeholder="Judul" required>
+<textarea id="content" placeholder="Isi catatan" rows="3"></textarea>
+<button id="save">Simpan</button> <button type="button" id="cancel" hidden>Batal</button></form>
+<div id="list"></div>
+<script>
+const $=i=>document.getElementById(i);
+async function api(url,method="GET",body){
+  const r=await fetch(url,{method,headers:{"Content-Type":"application/json"},body:body&&JSON.stringify(body)});
+  return r.json();}
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+async function load(){
+  const notes=await api("/api/notes");
+  $("list").innerHTML=notes.map(n=>`<div class="note"><h3>${esc(n.title)}</h3><p>${esc(n.content)}</p>
+  <button onclick='edit(${JSON.stringify(n).replace(/'/g,"&#39;")})'>Edit</button>
+  <button onclick="del(${n.id})">Hapus</button></div>`).join("")||"<p>Belum ada catatan.</p>";}
+function edit(n){$("id").value=n.id;$("title").value=n.title;$("content").value=n.content;$("cancel").hidden=false;$("title").focus();}
+function reset(){$("f").reset();$("id").value="";$("cancel").hidden=true;}
+async function del(id){if(confirm("Hapus catatan ini?")){await api("/api/notes/"+id,"DELETE");load();}}
+$("cancel").onclick=reset;
+$("f").onsubmit=async e=>{e.preventDefault();
+  const b={title:$("title").value,content:$("content").value},id=$("id").value;
+  await (id?api("/api/notes/"+id,"PUT",b):api("/api/notes","POST",b));reset();load();};
+load();
+</script></body></html>
