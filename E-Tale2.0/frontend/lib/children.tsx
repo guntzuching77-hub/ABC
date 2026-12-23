@@ -1,0 +1,36 @@
+"use client";
+import { useEffect, useState } from "react";
+import { get, post } from "./api";
+import { useI18n } from "./i18n";
+import { Alert, useAction } from "./ui";
+
+type Child = { id: string; name: string; consent: { granted: boolean; at: string } | null };
+
+export function Children() {
+  const { t, error, lang } = useI18n();
+  const { busy, code, run } = useAction();
+  const [rows, setRows] = useState<Child[]>([]);
+  const load = async () => setRows(await get<Child[]>("/children"));
+  useEffect(() => { run(load); }, []); // eslint-disable-line
+  return (
+    <div className="card">
+      <h2>{t("myChildren")}</h2>
+      <Alert>{code && error(code)}</Alert>
+      {rows.length === 0 && <p className="muted">{t("empty")}</p>}
+      {rows.map((c) => (
+        <div className="org" key={c.id}>
+          <strong>{c.name}</strong>
+          <span className="muted">{t("consentText")}</span>
+          <span className="muted">{t("consent")}: <b>{c.consent ? t(c.consent.granted ? "granted" : "refused") : t("noConsent")}</b>
+            {c.consent && ` (${new Date(c.consent.at).toLocaleString(lang)})`}</span>
+          <div className="actions">
+            <button className="linkish" disabled={busy} onClick={() => run(async () => {
+              await post(`/users/${c.id}/consent`, { granted: !c.consent?.granted });
+              await load();
+            })}>{c.consent?.granted ? t("withdraw") : t("agree")}</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

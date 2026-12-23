@@ -1,0 +1,56 @@
+# Trial di laptop dengan data contoh. BUKAN untuk server (lihat README).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: etale
+      POSTGRES_PASSWORD: etale
+      POSTGRES_DB: etale
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U etale"]
+      interval: 3s
+      retries: 20
+  api:
+    build: ./backend
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgresql+psycopg://etale:etale@db:5432/etale
+      COOKIE_SECURE: "false"
+      SKIP_MFA: ${SKIP_MFA:-false}
+      FRONTEND_URL: http://localhost:3000
+      SECRET_KEY_FILE: /data/secret_key
+      OUTBOX_FILE: /data/outbox.log
+    volumes: [api-data:/data]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+  # SEC-06: backup otomatis tiap 24 jam ke folder ./backups, disimpan 14 hari.
+  backup:
+    image: postgres:16
+    environment:
+      PGHOST: db
+      PGUSER: etale
+      PGPASSWORD: etale
+      PGDATABASE: etale
+    volumes: ["./backups:/backups"]
+    depends_on: [api]
+    restart: unless-stopped
+    command:
+      - bash
+      - -c
+      - |
+        sleep 30
+        while true; do
+          f=/backups/etale-$$(date +%Y%m%d-%H%M%S).dump
+          pg_dump -Fc -f $$f.tmp && mv $$f.tmp $$f && echo "backup: $$f" || echo "backup GAGAL"
+          find /backups -name 'etale-*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+volumes:
+  db-data:
+  api-data:

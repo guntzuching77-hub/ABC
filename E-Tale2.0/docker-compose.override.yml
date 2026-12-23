@@ -1,0 +1,12 @@
+# Mode pengembangan: dibaca otomatis oleh "docker compose up".
+# Folder frontend disambungkan ke container, jadi perubahan kode web langsung tampil.
+# Tanpa mode ini (seperti produksi): docker compose -f docker-compose.yml up --build
+services:
+  web:
+    command: npx next dev --webpack -H 0.0.0.0 -p 3000
+    environment:
+      WATCHPACK_POLLING: "true"   # perubahan file dari Windows terdeteksi lewat pengecekan berkala
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules         # tetap memakai node_modules milik container (Linux)
+      - /app/.next

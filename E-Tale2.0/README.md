@@ -1,3 +1,132 @@
-# E-Tale2.0
+# E-TALE 2.0 – Sprint 1–4: Login, Hak Akses, User, Log, dan Pengamanan
 
-Folder proyek E-Tale2.0.
+Backend FastAPI + PostgreSQL, frontend Next.js. Untuk **trial di laptop dengan data contoh**.
+
+## Menjalankan (perlu Docker Desktop)
+
+    docker compose up --build
+    # di terminal kedua:
+    docker compose exec api python -m scripts.seed
+
+Buka http://localhost:3000. Perintah seed menampilkan password dan daftar akun contoh.
+Menjalankan seed lagi mengganti password akun contoh. Jika HP authenticator Super Admin hilang:
+`docker compose exec api python -m scripts.seed --reset-mfa`.
+
+## Lewati verifikasi 2 langkah (hanya di laptop)
+
+Buat file `.env` di folder ini berisi `SKIP_MFA=true`, lalu `docker compose up --build`.
+Untuk mengaktifkan lagi, hapus baris itu dan jalankan ulang. Diabaikan jika `APP_ENV` bukan `local`.
+
+## Tes
+
+    docker compose exec api pytest
+
+Memakai database terpisah `etale_test`.
+
+## Mencoba alur
+
+| Alur | Cara |
+|---|---|
+| Login | email atau nomor HP + password dari seed |
+| OTP siswa | login `guru@example.test` → Buat kode → di jendela privat: Lupa password → Siswa |
+| Reset lewat email | Lupa password → isi email guru. Email tidak benar-benar dikirim; lihat `docker compose exec api cat /data/outbox.log` |
+| Super Admin | login `superadmin@example.test`, pindai QR dengan Google/Microsoft Authenticator, simpan kode cadangan |
+| Kode dari admin (belum ada layarnya) | login sebagai `admin@example.test`, buka Console browser, jalankan kode di bawah |
+
+    const { csrf_token } = await (await fetch('/api/auth/csrf')).json();
+    await (await fetch('/api/users/ID_USER/reset-code', { method: 'POST', headers: { 'x-csrf-token': csrf_token } })).json();
+
+`ID_USER` ada di keluaran seed. Kodenya dipakai di http://localhost:3000/reset?as=admin.
+
+## Sprint 2: role dan hak akses
+
+Setelah memperbarui kode: `docker compose up --build` (database diperbarui otomatis), lalu jalankan seed lagi.
+
+| Yang dicoba | Akun |
+|---|---|
+| Tambah yayasan dan sekolah, nonaktifkan | `superadmin@example.test` |
+| Lihat dan ubah nama sekolah di yayasannya saja | `foundation@example.test` |
+| Ubah nama sekolahnya saja | `admin@example.test` |
+| Menu Ganti sekolah (daftar siswa ikut berubah) | `guru@example.test` |
+| Hanya lihat sekolah | `kepsek@example.test` |
+
+Matriks hak akses ada di `backend/app/rbac.py` (mengikuti PRD 5.9). Yang tidak tertulis berarti ditolak.
+
+## Sprint 3: user, kelas, orang tua
+
+Setelah memperbarui kode: `docker compose up --build` lalu `docker compose exec api python -m scripts.seed`.
+Penugasan guru–siswa dari Sprint 2 dipindahkan otomatis ke kelas bernama "Kelas awal N".
+
+| Yang dicoba | Cara (login `admin@example.test`) |
+|---|---|
+| Tambah user | Menu User → Tambah user. Password sementara tampil sekali dan wajib diganti saat pertama masuk |
+| Import | Menu User → Import dari Excel. Kolom: nama, role (`student`, `teacher`, `parent`, `principal`, `school_admin`), email, hp. Baris yang benar tetap dibuat, baris salah dilaporkan |
+| Kelas dan penugasan | Menu Kelas |
+| Hubungkan orang tua dan anak | Menu User → Ubah pada akun orang tua → Hubungkan anak |
+| Pindah sekolah siswa | Menu User → Ubah pada akun siswa (hanya Super Admin atau yayasan) |
+
+## Sprint 4: log dan pengamanan
+
+- Menu Log aktivitas. Log tidak bisa diubah atau dihapus (dijaga database).
+- Super Admin melihat nama samaran, tanpa email dan HP.
+- Persetujuan orang tua dicatat (status dan waktu), **belum membatasi fitur apa pun**.
+- Pemeriksaan dependency: `pip-audit -r backend/requirements.txt` dan `npm audit` di folder `frontend`.
+
+### Backup dan restore
+
+Layanan `backup` membuat dump tiap hari di folder `backups/` dan menyimpan 14 hari.
+Backup berisi data pribadi: jangan dibagikan, dan salin juga ke luar laptop/server ini.
+
+    docker compose exec backup ls /backups
+    docker compose exec backup sh -c 'createdb -h db -U etale restore_test && pg_restore -h db -U etale -d restore_test /backups/NAMA_FILE.dump'
+
+## Daftar dan hapus
+
+Yayasan, Sekolah, User, dan Kelas tampil sebagai daftar; form muncul saat menambah atau mengubah.
+Tombol Hapus hanya ada untuk data yang belum dipakai. Yang sudah dipakai dinonaktifkan.
+Akun dianggap dipakai bila sudah pernah masuk, ada di kelas, terhubung orang tua/anak, atau pernah mengisi data.
+Ini berbeda dari rancangan awal (PRD: akun tidak pernah dihapus).
+
+## Tanpa Docker
+
+Perlu Python 3.13, Node 22, PostgreSQL 16 (database `etale`, user `etale`, password `etale`, boleh CREATE DATABASE untuk tes).
+
+    cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt
+    APP_ENV=local COOKIE_SECURE=false .venv/bin/alembic upgrade head
+    APP_ENV=local COOKIE_SECURE=false .venv/bin/python -m scripts.seed
+    APP_ENV=local COOKIE_SECURE=false .venv/bin/uvicorn app.main:app --port 8000
+    # terminal lain
+    cd frontend && npm ci && npm run dev
+
+(Windows PowerShell: set `$env:APP_ENV="local"`, `$env:COOKIE_SECURE="false"`, dan pakai `.venv\Scripts\`.)
+
+## Tambahan di luar dokumen rancangan
+
+- Kolom: `reset_codes.kind`, `login_sessions.token_hash`, `mfa_secrets.confirmed_at` dan `last_used_step` (kode tidak bisa dipakai ulang).
+- API: `GET /auth/csrf`, `GET /auth/mfa/status`, `GET /students`.
+- Halaman ganti password (`/password`).
+
+## Sebelum dipasang di server (belum dikerjakan)
+
+- `APP_ENV=production`, `COOKIE_SECURE=true` di belakang HTTPS, `SECRET_KEY` acak, password database kuat, SMTP asli.
+- IP di `audit_logs` saat ini adalah IP penerus (Next.js), bukan IP pengguna; atur reverse proxy.
+- Belum ada batas percobaan per IP (hanya per akun dan per kode).
+- Pendaftaran authenticator pertama Super Admin hanya dilindungi password: daftarkan segera setelah akun dibuat.
+- HTTPS belum aktif: header HSTS sudah dikirim, tetapi sertifikat dan reverse proxy perlu server.
+- CSP masih mengizinkan skrip inline (kebutuhan Next.js).
+- Belum ada uji penetrasi independen.
+- Masa simpan log 5 tahun belum diotomatisasi (tidak ada yang dihapus).
+
+## Data sekolah
+
+Menu Sekolah > Ubah: identitas (NPSN, jenjang, izin operasional), alamat, kontak, website, dan logo
+(PNG/JPG/WEBP, maksimal 500 KB). Hanya nama dan kode yang wajib. Logo disimpan di database, jadi ikut backup.
+
+## Mode pengembangan (bind mount)
+
+`docker compose up --build` otomatis membaca `docker-compose.override.yml`: folder `frontend` disambungkan
+ke container `web`, sehingga perubahan kode web tampil tanpa build ulang.
+
+- Perubahan `backend` tetap perlu `docker compose up --build`.
+- Setelah `package.json` berubah: `docker compose up --build -V`.
+- Mode produksi: `docker compose -f docker-compose.yml up --build`.

@@ -1,0 +1,183 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ApiError, get, patch, post, remove, upload } from "./api";
+import { useI18n } from "./i18n";
+import { LogoChange, PROFILE, Profile, SchoolFields, logoUrl } from "./school";
+import { Column, DataTable, IconButton, StatusFilter, Stamps, useList, useStampColumns } from "./table";
+import { Alert, Field, Shell, useAction } from "./ui";
+
+type Org = Stamps & Profile & { has_logo?: boolean; id: string; code: string; name: string; status: "active" | "inactive"; foundation_id?: string | null; in_use?: boolean };
+type Me = { permissions: Record<string, string>; roles: { role: string }[] };
+
+/** Layar yayasan dan sekolah. Tombol hanya bantuan tampilan; hak akses ditegakkan di server. */
+export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
+  const { t, error } = useI18n();
+  const router = useRouter();
+  const { busy, code, run } = useAction();
+  const [me, setMe] = useState<Me | null>(null);
+  const [rows, setRows] = useState<Org[] | null>(null);
+  const [foundations, setFoundations] = useState<Org[]>([]);
+  const [editing, setEditing] = useState<Org | null>(null);
+  const [name, setName] = useState("");
+  const [orgCode, setOrgCode] = useState("");
+  const [foundation, setFoundation] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [profile, setProfile] = useState<Profile>({});
+  const [logo, setLogo] = useState<LogoChange>(null);
+  const [byFoundation, setByFoundation] = useState("");
+  const list = useList<Org>((rows ?? []).filter((r) => !byFoundation || (r.foundation_id ?? "none") === byFoundation));
+  const stampColumns = useStampColumns<Org>();
+
+  const load = async () => setRows(await get<Org[]>(`/${kind}`));
+  useEffect(() => {
+    run(async () => {
+      try {
+        const who = await get<Me>("/auth/me");
+        setMe(who);
+        await load();
+        if (kind === "schools" && who.permissions.foundations?.includes("R"))
+          setFoundations(await get<Org[]>("/foundations"));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return router.replace("/login");
+        throw e;
+      }
+    });
+  }, [kind]); // eslint-disable-line
+
+  const may = (letter: string) => me?.permissions[kind]?.includes(letter);
+  const isSuper = me?.roles.some((r) => r.role === "super_admin");
+  const school = kind === "schools";
+  const profileOf = (o: Org) => Object.fromEntries(PROFILE.map((k) => [k, o[k] ?? ""])) as Profile;
+  const open = (o: Org | null) => {
+    setAdding(!o); setEditing(o); setProfile(o ? profileOf(o) : {}); setLogo(null);
+  };
+  const saveLogo = async (id: string) => {
+    if (logo instanceof File) await upload(`/schools/${id}/logo`, logo);
+    else if (logo === "remove") await remove(`/schools/${id}/logo`);
+  };
+  const save = (id: string, data: { name?: string; status?: string } & Profile) => run(async () => {
+    await patch(`/${kind}/${id}`, data);
+    setEditing(null);
+    await load();
+  });
+
+  const columns: Column<Org>[] = [
+    { label: t("h_code"), sort: "code", render: (o) => <span className="mono">{o.code}</span> },
+    { label: t("name"), sort: "name", render: (o) => (
+      <span className="named">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {o.has_logo && <img className="logo" src={logoUrl(o)} alt="" />}
+        <span>
+          <strong>{o.name}</strong>
+          {o.city && <small className="muted">{o.city}</small>}
+          {o.website && <small><a href={o.website} target="_blank" rel="noopener noreferrer">{o.website.replace(/^https?:\/\//i, "")}</a></small>}
+        </span>
+      </span>
+    ) },
+    ...(kind === "schools" ? [{ label: t("foundation"), render: (o: Org) => o.foundation_id
+      ? foundations.find((f) => f.id === o.foundation_id)?.name : t("independent") }] : []),
+    { label: t("h_status"), sort: "status", render: (o) => <span className={`badge ${o.status}`}>{t(o.status)}</span> },
+    ...stampColumns,
+    ...(may("U") ? [{ label: t("h_actions"), render: (o: Org) => (
+      <div className="actions">
+        <IconButton icon="edit" tip={t("edit")} name={o.name}
+          onClick={() => open(o)} />
+        {isSuper && (
+          <IconButton icon={o.status === "active" ? "off" : "on"} tip={o.status === "active" ? t("deactivate") : t("activate")} name={o.name}
+            disabled={busy} onClick={() => {
+              if (o.status === "inactive") save(o.id, { status: "active" });
+              else if (window.confirm(`${o.name}: ${t("confirmOff")}`)) save(o.id, { status: "inactive" });
+            }} />
+        )}
+        {isSuper && o.in_use === false && (
+          <IconButton icon="trash" tip={t("del")} name={o.name} danger disabled={busy} onClick={() => {
+            if (window.confirm(`${o.name}: ${t("confirmDelete")}`)) run(async () => {
+              try { await remove(`/${kind}/${o.id}`); } finally { await load(); }
+            });
+          }} />
+        )}
+      </div>
+    ) }] : []),
+  ];
+  const activeFoundations = foundations.filter((f) => f.status === "active");
+
+  return (
+    <Shell title={t(kind)} back={{ href: "/", label: t("back") }}>
+      <Alert>{code && error(code)}</Alert>
+      {editing && (
+        <form className={school ? "card form wideform" : "card form"} onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            await patch(`/${kind}/${editing.id}`, school ? { name: editing.name, ...profile } : { name: editing.name });
+            if (school) await saveLogo(editing.id);
+            setEditing(null);
+            await load();
+          });
+        }}>
+          <h2>{t("edit")}: {editing.code}</h2>
+          <Field label={t("name")} minLength={3} maxLength={120} value={editing.name}
+            onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          {school && <SchoolFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo}
+            current={editing.has_logo ? logoUrl(editing) : undefined} />}
+          <div className="actions">
+            <button className="btn" disabled={busy}>{t("saveChanges")}</button>
+            <button type="button" className="linkish" onClick={() => setEditing(null)}>{t("close")}</button>
+          </div>
+        </form>
+      )}
+      {adding && (
+        <form className={school ? "card form wideform" : "card form"} onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            const data = { name, code: orgCode };
+            const made = await post<Org>(`/${kind}`, school ? { ...data, ...profile, foundation_id: foundation || null } : data);
+            setName(""); setOrgCode(""); setAdding(false);
+            try {
+              if (school) await saveLogo(made.id);
+            } catch (failed) {
+              setEditing(made); setLogo(null); // sekolah sudah tersimpan, hanya logonya yang gagal
+              throw failed;
+            } finally {
+              await load();
+            }
+          });
+        }}>
+          <h2>{t(kind === "schools" ? "addSchool" : "addFoundation")}</h2>
+          <Field label={t("name")} minLength={3} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+          <Field label={t("orgCode")} placeholder={t("codeHint")} minLength={2} maxLength={30} pattern="[A-Za-z0-9\-]+"
+            value={orgCode} onChange={(e) => setOrgCode(e.target.value)} />
+          {kind === "schools" && (
+            <label className="field">{t("foundation")}
+              <select value={foundation} onChange={(e) => setFoundation(e.target.value)}>
+                <option value="">{t("independent")}</option>
+                {activeFoundations.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+            </label>
+          )}
+          {school && <SchoolFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo} />}
+          <div className="actions">
+            <button className="btn" disabled={busy}>{t("add")}</button>
+            <button type="button" className="linkish" onClick={() => setAdding(false)}>{t("close")}</button>
+          </div>
+        </form>
+      )}
+      {!editing && !adding && <div className="card">
+        <div className="toolbar">
+          <input type="search" aria-label={t("findCode")} placeholder={t("findCode")} value={list.q} onChange={(e) => list.setQ(e.target.value)} />
+          {kind === "schools" && foundations.length > 0 && (
+            <select aria-label={t("foundation")} value={byFoundation} onChange={(e) => { setByFoundation(e.target.value); list.setPage(1); }}>
+              <option value="">{t("foundation")}: {t("all")}</option>
+              <option value="none">{t("independent")}</option>
+              {foundations.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+          )}
+          <StatusFilter value={list.status} onChange={list.setStatus} />
+          {may("C") && <button type="button" className="btn small-btn" onClick={() => open(null)}>{t("addNew")}</button>}
+        </div>
+        {rows && <DataTable columns={columns} rows={list.view} sort={list.sort} onSort={list.setSort} page={list.page}
+          size={list.size} total={list.total} onPage={list.setPage} onSize={list.setSize} testid="org" />}
+      </div>}
+    </Shell>
+  );
+}

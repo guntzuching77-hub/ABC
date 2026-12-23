@@ -1,0 +1,9 @@
+.env
+.secret_key
+outbox.log
+node_modules/
+.next/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+backups/
