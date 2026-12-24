@@ -1,6 +1,9 @@
 "use client";
 import Link from "next/link";
+import { refreshBrand } from "../lib/brand";
+import { Dashboard } from "../lib/dashboard";
 import { Cards } from "../lib/menu";
+import { ProfileCard } from "../lib/profile";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, get, post } from "../lib/api";
@@ -20,6 +23,7 @@ export default function Home() {
   const [otp, setOtp] = useState<{ code: string; student_name: string } | null>(null);
   const [offline, setOffline] = useState(false);
   const [me, setMe] = useMe(() => setOffline(true));
+  const isSuper = me?.roles.some((r) => r.role === "super_admin");
   const isTeacher = me?.roles.some((r) => r.role === "teacher");
 
   const leaveIfLoggedOut = (e: unknown) => {
@@ -69,13 +73,16 @@ export default function Home() {
               await post("/auth/switch-school", { school_id });
               setStudents([]);
               setMe(await get<Me>("/auth/me"));
+              refreshBrand();
             });
           }}>
             {me.schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
       )}
+      {(isSuper || me.roles.some((r) => r.role === "foundation")) && <Dashboard all={!!isSuper} />}
       <Cards me={me} />
+      {me.roles.some((r) => r.role === "student") && <ProfileCard path="/profile" title={t("myProfile")} />}
       {me.roles.some((r) => r.role === "parent") && <Children />}
       {isTeacher && (
         <div className="card">

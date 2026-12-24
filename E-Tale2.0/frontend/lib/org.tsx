@@ -2,12 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, get, patch, post, remove, upload } from "./api";
+import { refreshBrand } from "./brand";
 import { useI18n } from "./i18n";
+import { SettingsForm } from "./settings";
 import { LogoChange, PROFILE, Profile, SchoolFields, logoUrl } from "./school";
 import { Column, DataTable, IconButton, StatusFilter, Stamps, useList, useStampColumns } from "./table";
 import { Alert, Field, Shell, useAction } from "./ui";
 
-type Org = Stamps & Profile & { has_logo?: boolean; id: string; code: string; name: string; status: "active" | "inactive"; foundation_id?: string | null; in_use?: boolean };
+type Org = Stamps & Profile & { subdomain?: string | null; has_logo?: boolean; id: string; code: string; name: string; status: "active" | "inactive"; foundation_id?: string | null; in_use?: boolean };
 type Me = { permissions: Record<string, string>; roles: { role: string }[] };
 
 /** Layar yayasan dan sekolah. Tombol hanya bantuan tampilan; hak akses ditegakkan di server. */
@@ -22,6 +24,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
   const [name, setName] = useState("");
   const [orgCode, setOrgCode] = useState("");
   const [foundation, setFoundation] = useState("");
+  const [settings, setSettings] = useState<Org | null>(null);
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState<Profile>({});
   const [logo, setLogo] = useState<LogoChange>(null);
@@ -71,6 +74,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
         <span>
           <strong>{o.name}</strong>
           {o.city && <small className="muted">{o.city}</small>}
+          {o.subdomain && <small className="mono">{o.subdomain}</small>}
           {o.website && <small><a href={o.website} target="_blank" rel="noopener noreferrer">{o.website.replace(/^https?:\/\//i, "")}</a></small>}
         </span>
       </span>
@@ -79,10 +83,11 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
       ? foundations.find((f) => f.id === o.foundation_id)?.name : t("independent") }] : []),
     { label: t("h_status"), sort: "status", render: (o) => <span className={`badge ${o.status}`}>{t(o.status)}</span> },
     ...stampColumns,
-    ...(may("U") ? [{ label: t("h_actions"), render: (o: Org) => (
+    ...(may("U") || school ? [{ label: t("h_actions"), render: (o: Org) => (
       <div className="actions">
-        <IconButton icon="edit" tip={t("edit")} name={o.name}
-          onClick={() => open(o)} />
+        {may("U") && <IconButton icon="edit" tip={t("edit")} name={o.name}
+          onClick={() => open(o)} />}
+        {school && <IconButton icon="gear" tip={t("settings")} name={o.name} onClick={() => setSettings(o)} />}
         {isSuper && (
           <IconButton icon={o.status === "active" ? "off" : "on"} tip={o.status === "active" ? t("deactivate") : t("activate")} name={o.name}
             disabled={busy} onClick={() => {
@@ -109,8 +114,10 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
         <form className={school ? "card form wideform" : "card form"} onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
-            await patch(`/${kind}/${editing.id}`, school ? { name: editing.name, ...profile } : { name: editing.name });
+            await patch(`/${kind}/${editing.id}`, school
+              ? { name: editing.name, ...profile, ...(isSuper ? { subdomain: editing.subdomain || null } : {}) } : { name: editing.name });
             if (school) await saveLogo(editing.id);
+            refreshBrand();
             setEditing(null);
             await load();
           });
@@ -119,7 +126,8 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           <Field label={t("name")} minLength={3} maxLength={120} value={editing.name}
             onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
           {school && <SchoolFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo}
-            current={editing.has_logo ? logoUrl(editing) : undefined} />}
+            current={editing.has_logo ? logoUrl(editing) : undefined} subdomain={editing.subdomain ?? ""}
+            onSubdomain={isSuper ? (v) => setEditing({ ...editing, subdomain: v }) : undefined} />}
           <div className="actions">
             <button className="btn" disabled={busy}>{t("saveChanges")}</button>
             <button type="button" className="linkish" onClick={() => setEditing(null)}>{t("close")}</button>
@@ -162,7 +170,8 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           </div>
         </form>
       )}
-      {!editing && !adding && <div className="card">
+      {settings && <SettingsForm school={settings} canEdit={!!may("U")} isSuper={!!isSuper} onClose={() => setSettings(null)} />}
+      {!editing && !adding && !settings && <div className="card">
         <div className="toolbar">
           <input type="search" aria-label={t("findCode")} placeholder={t("findCode")} value={list.q} onChange={(e) => list.setQ(e.target.value)} />
           {kind === "schools" && foundations.length > 0 && (

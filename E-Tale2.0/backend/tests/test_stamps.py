@@ -2,6 +2,7 @@
 from datetime import datetime
 
 from .conftest import Client
+from .conftest import level
 from .test_rbac import signin
 
 ADMIN, SUPER = "admin@example.test", "superadmin@example.test"
@@ -36,7 +37,7 @@ def test_user_code_and_stamps(client, other):
 
 def test_org_and_class_stamps_are_masked_for_super_admin(client, other):
     client.login(ADMIN)
-    room = client.act("/classes", {"name": "9Z", "grade": 9}).json()
+    room = client.act("/classes", {"name": "9Z", "grade": 9, "level_id": level("SMP")}).json()
     assert room["code"].startswith("KLS-") and room["created_by"] == "Admin Sekolah Contoh"
     school = client.get("/schools").json()[0]
     assert school["created_by"] is None  # dari seed
@@ -75,10 +76,10 @@ def test_only_unused_foundation_can_be_deleted(client, other):
 
 def test_class_can_be_renamed(client):
     client.login(ADMIN)
-    room = client.act("/classes", {"name": "9Y", "grade": 9}).json()
-    assert patch(client, f"/classes/{room['id']}", {"name": "9X", "grade": 10}).json()["name"] == "9X"
-    client.act("/classes", {"name": "9W", "grade": 9})
-    assert patch(client, f"/classes/{room['id']}", {"name": "9W", "grade": 9}).json()["detail"] == "name_taken"
+    room = client.act("/classes", {"name": "9Y", "grade": 9, "level_id": level("SMP")}).json()
+    assert patch(client, f"/classes/{room['id']}", {"name": "9X", "grade": 10, "level_id": level("SMA")}).json()["name"] == "9X"
+    client.act("/classes", {"name": "9W", "grade": 9, "level_id": level("SMP")})
+    assert patch(client, f"/classes/{room['id']}", {"name": "9W", "grade": 9, "level_id": level("SMP")}).json()["detail"] == "name_taken"
 
 
 def delete(c, path):
@@ -94,7 +95,7 @@ def test_delete_only_what_is_unused(client, other):
     assert listed["salah@example.test"]["in_use"] is False and listed["guru@example.test"]["in_use"] is True
     assert delete(client, f"/users/{listed['siswa.a@example.test']['id']}").json()["detail"] == "in_use"
     assert delete(client, f"/users/{new['id']}").status_code == 204
-    empty = client.act("/classes", {"name": "Kosong", "grade": 8}).json()
+    empty = client.act("/classes", {"name": "Kosong", "grade": 8, "level_id": level("SMP")}).json()
     used = next(c for c in client.get("/classes").json() if c["students"])
     assert delete(client, f"/classes/{used['id']}").json()["detail"] == "in_use"
     assert delete(client, f"/classes/{empty['id']}").status_code == 204

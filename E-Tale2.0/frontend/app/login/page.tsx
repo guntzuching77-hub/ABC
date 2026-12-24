@@ -2,9 +2,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { post } from "../../lib/api";
+import { get, post } from "../../lib/api";
+import { Brand, subdomain } from "../../lib/brand";
 import { useI18n } from "../../lib/i18n";
+import type { Me } from "../../lib/session";
 import { Alert, Field, Shell, useAction } from "../../lib/ui";
+
+/** Masuk lewat alamat sekolah: langsung buka sekolah itu bila memang menjadi haknya. */
+async function openSchool() {
+  const school = await get<Brand>(`/branding/${subdomain()}`);
+  const me = await get<Me>("/auth/me");
+  if (me.active_school_id !== school.school_id && me.schools.some((s) => s.id === school.school_id))
+    await post("/auth/switch-school", { school_id: school.school_id });
+}
 
 export default function Login() {
   const { t, error } = useI18n();
@@ -19,6 +29,7 @@ export default function Login() {
         e.preventDefault();
         run(async () => {
           const res = await post<{ mfa_required: boolean }>("/auth/login", { identifier, password });
+          if (!res.mfa_required && subdomain()) await openSchool().catch(() => {});
           router.replace(res.mfa_required ? "/mfa" : "/");
         });
       }}>

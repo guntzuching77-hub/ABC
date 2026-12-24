@@ -5,9 +5,10 @@ import { useId, useState } from "react";
 import { ApiError } from "./api";
 import { useI18n } from "./i18n";
 import { Nav } from "./menu";
+import { brandStyle, useBrand } from "./brand";
 
 /** Halaman setelah login memakai menu aplikasi; halaman masuk memakai gambar sambutan. */
-const APP_PAGES = ["/", "/foundations", "/schools", "/users", "/classes", "/logs"];
+const APP_PAGES = ["/", "/foundations", "/schools", "/users", "/classes", "/logs", "/levels", "/transfers"];
 
 const Logo = () => (
   <span className="brand">
@@ -25,10 +26,18 @@ export function Shell({ title, sub, back, right, children }: {
 }) {
   const { lang, toggle } = useI18n();
   const app = APP_PAGES.includes(usePathname());
+  const { brand, logo } = useBrand(app);
+  const mark = brand ? (
+    <span className="brand school">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {logo && <img className="logo" src={logo} alt="" />}
+      <span>{brand.name}<small>E-TALE</small></span>
+    </span>
+  ) : <Logo />;
   return (
-    <div className={app ? "page app" : "page"}>
-      {app ? <aside className="side"><Logo /><Nav /></aside> : <aside className="hero">
-        <Logo />
+    <div className={app ? "page app" : "page"} style={brandStyle(brand?.color)}>
+      {app ? <aside className="side">{mark}<Nav /></aside> : <aside className="hero">
+        {mark}
         <div className="bubbles" aria-hidden="true"><span>Hello!</span><span>Halo!</span><span>Let&apos;s learn</span></div>
         <div>
           <h2>{lang === "id" ? "Belajar bahasa Inggris sesuai kemampuan tiap siswa" : "English learning that fits each student"}</h2>
@@ -37,7 +46,7 @@ export function Shell({ title, sub, back, right, children }: {
       </aside>}
       <main>
         <header>
-          {back ? <Link href={back.href} onClick={back.onClick}>← {back.label}</Link> : <Logo />}
+          {back ? <Link href={back.href} onClick={back.onClick}>← {back.label}</Link> : mark}
           <span className="right">
             {right}
             <button type="button" className="lang" onClick={toggle} aria-label="Bahasa / Language">

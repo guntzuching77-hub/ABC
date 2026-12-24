@@ -10,6 +10,8 @@ const ICONS = {
   edit: "M4 20h4L19 9a2.800 2.800 0 0 0-4-4L4 16zM13.500 6.500l4 4",
   off: "M12 3v9M6.300 7a8 8 0 1 0 11.400 0",
   on: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6",
+  cross: "M6 6l12 12M18 6L6 18",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M2 12h3M19 12h3M4.900 19.100l2.100-2.100M17 7l2.100-2.100",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
   members: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6",
 };
@@ -94,12 +96,12 @@ export function DataTable<T extends { id: string }>({ columns, rows, sort, onSor
   );
 }
 
-type Listable = Stamps & { id: string; code: string; name: string; status?: string };
+type Listable = Partial<Stamps> & { id: string; code: string; name: string; status?: string };
 
 /** Cari, filter status, urutkan, dan paging di browser untuk daftar kecil (yayasan, sekolah, kelas). */
-export function useList<T extends Listable>(rows: T[]) {
+export function useList<T extends Listable>(rows: T[], startStatus = "active") {
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("active");
+  const [status, setStatus] = useState(startStatus);
   const [sort, setSort] = useState<Sort>({ key: "code", desc: false });
   const [size, setSize] = useState(20);
   const [page, setPage] = useState(1);

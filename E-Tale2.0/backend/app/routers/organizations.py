@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import audit, fail, require_csrf
-from ..models import Foundation, LoginSession, School, touch
+from ..models import EducationLevel, Foundation, LoginSession, School, touch
 from ..rbac import ALL, Ctx, context, deny, foundation_ids, scope, usable_foundation, usable_school
 from ..schemas import NewFoundation, NewSchool, OrgUpdate, SchoolUpdate
 from ..stamps import stamps
@@ -30,7 +30,7 @@ def foundation_rows(db: Session, ctx: Ctx, rows: list):
 
 def school_json(db: Session, ctx: Ctx, s: School):
     return {**foundation_json(db, ctx, s), "foundation_id": str(s.foundation_id) if s.foundation_id else None,
-            **{field: getattr(s, field) for field in School.PROFILE}, "has_logo": s.logo_type is not None}
+            **{field: getattr(s, field) for field in School.PROFILE}, "subdomain": s.subdomain, "has_logo": s.logo_type is not None}
 
 
 def save(db: Session, row):
@@ -51,6 +51,13 @@ def apply_update(db: Session, request: Request, ctx: Ctx, row, data: OrgUpdate, 
         row.status = data.status
     audit(db, request, action, actor=ctx.user.id, target=row.id, school=school)
     db.commit()
+
+
+def check_level(db: Session, value: str | None):
+    """Jenjang sekolah: kode dari master yang aktif, atau Terpadu/Lainnya."""
+    if value and value not in ("Terpadu", "Lainnya") and not db.scalar(
+            select(EducationLevel.id).where(EducationLevel.code == value, EducationLevel.status == "active")):
+        fail(422, "bad_level")
 
 
 @router.get("/foundations")
@@ -140,6 +147,7 @@ def create_school(data: NewSchool, request: Request, ctx: Ctx = Depends(context)
         deny(db, request, ctx, "create_school")
     if data.foundation_id and not usable_foundation(db, data.foundation_id):
         fail(422, "inactive_org")
+    check_level(db, data.level)
     row = School(name=data.name.strip(), code=data.code.upper(), foundation_id=data.foundation_id,
                  **data.model_dump(include=set(School.PROFILE)))
     save(db, row)
@@ -152,6 +160,15 @@ def create_school(data: NewSchool, request: Request, ctx: Ctx = Depends(context)
 def update_school(school_id: uuid.UUID, data: SchoolUpdate, request: Request, ctx: Ctx = Depends(context),
                   db: Session = Depends(get_db)):
     row = one_school(db, request, ctx, school_id, "U", "update_school")
+    sent = data.model_fields_set
+    if data.level != row.level and "level" in sent:
+        check_level(db, data.level)
+    if "subdomain" in sent and data.subdomain != row.subdomain:
+        if not ctx.has("super_admin"):
+            deny(db, request, ctx, "update_school", target=row.id)
+        if data.subdomain and db.scalar(select(School.id).where(School.subdomain == data.subdomain)):
+            fail(409, "subdomain_taken")
+        row.subdomain = data.subdomain
     for field, value in data.model_dump(exclude_unset=True, include=set(School.PROFILE)).items():
         setattr(row, field, value)
     apply_update(db, request, ctx, row, data, "update_school", school=row.id)

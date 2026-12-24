@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import AuditLog, ClassStudent, School, UserRole
 
+from .conftest import level
 from .test_rbac import send, signin
 
 
@@ -118,7 +119,7 @@ def test_assignment_changes_access_and_keeps_history(client, other, users):
     assert send(client, "POST", f"/classes/{room}/members/end", body).status_code == 200
     assert other.get("/students").json() == []
     # pindah kelas: keanggotaan lama ditutup, tidak dihapus
-    second = send(client, "POST", "/classes", {"name": "8B", "grade": 8}).json()["id"]
+    second = send(client, "POST", "/classes", {"name": "8B", "grade": 8, "level_id": level("SMP")}).json()["id"]
     student = {"user_id": str(users["siswaA"].id), "kind": "student"}
     assert send(client, "POST", f"/classes/{second}/members", student).status_code == 200
     with SessionLocal() as db:

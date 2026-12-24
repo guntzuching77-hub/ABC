@@ -1,4 +1,4 @@
-# E-TALE 2.0 – Sprint 1–4: Login, Hak Akses, User, Log, dan Pengamanan
+# E-TALE 2.0 – Sprint 1–5: Login, Hak Akses, User, Log, Organisasi, dan Akademik
 
 Backend FastAPI + PostgreSQL, frontend Next.js. Untuk **trial di laptop dengan data contoh**.
 
@@ -86,6 +86,29 @@ Yayasan, Sekolah, User, dan Kelas tampil sebagai daftar; form muncul saat menamb
 Tombol Hapus hanya ada untuk data yang belum dipakai. Yang sudah dipakai dinonaktifkan.
 Akun dianggap dipakai bila sudah pernah masuk, ada di kelas, terhubung orang tua/anak, atau pernah mengisi data.
 Ini berbeda dari rancangan awal (PRD: akun tidak pernah dihapus).
+
+## Sprint 5: organisasi dan akademik
+
+Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otomatis: kelas lama mendapat jenjang
+(dari jenjang sekolah atau grade-nya), dan siswa yang hanya punya nomor HP mendapat email fiktif.
+
+| Yang dicoba | Cara |
+|---|---|
+| Master jenjang | `superadmin@example.test` → Jenjang. Jenjang boleh tanpa grade (playgroup, S1) |
+| Kenaikan kelas massal | `admin@example.test` → Kelas → Kenaikan kelas. Pilih tujuan tiap kelas, hilangkan centang yang tinggal kelas |
+| Import/export kelas | Kelas → Export Excel, ubah, lalu Import Excel. Kolom `kode` diisi hanya untuk mengubah kelas yang ada. Import hanya menambah anggota, tidak mengeluarkan |
+| Pengaturan sekolah | Sekolah → ikon roda gigi. Cara jual dan hitungan guru hanya bisa diubah Super Admin |
+| Warna dan subdomain | Sekolah → Ubah → Tampilan sekolah. Subdomain hanya bisa diubah Super Admin |
+| Pindah yayasan | `foundation@example.test` → Pindah yayasan → kode `LAIN`; setujui sebagai `yayasan.lain@example.test` |
+| Profil siswa dan TOEFL | User → Ubah pada akun siswa. Siswa melihatnya di beranda, orang tua lewat Anak saya |
+| Dashboard | Beranda Super Admin dan yayasan |
+
+- Alamat sekolah di laptop: subdomain `contoh` dibuka lewat http://contoh.localhost:3000. Di server, isi
+  `NEXT_PUBLIC_BASE_DOMAIN` (misalnya `etale.id`) saat build web, dan siapkan DNS serta sertifikat wildcard.
+- Pindah yayasan: pihak asal adalah yayasan sekarang, atau Admin Sekolah berakses penuh bila sekolah berdiri sendiri.
+  Super Admin boleh mengajukan dan membatalkan, tetapi tidak bisa menyetujui.
+- Pengaturan sekolah baru **disimpan**; pengaruhnya menyusul bersama fitur materi, assessment, dan tagihan.
+- Super Admin tidak bisa membuka profil siswa. Log mencatat isian yang berubah, bukan nilainya.
 
 ## Tanpa Docker
 

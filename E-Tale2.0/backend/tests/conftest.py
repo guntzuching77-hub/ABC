@@ -11,10 +11,11 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 
 from app.db import SessionLocal, engine
 from app.main import app
+from app.models import EducationLevel
 from scripts.seed import seed
 
 PASSWORD = "password-uji-123"
@@ -37,6 +38,11 @@ def users(database):
         c.execute(text("TRUNCATE users, schools, foundations CASCADE"))
     with SessionLocal() as db:
         return seed(db, PASSWORD)
+
+
+def level(code: str) -> str:
+    with SessionLocal() as db:
+        return str(db.scalar(select(EducationLevel.id).where(EducationLevel.code == code)))
 
 
 class Client(TestClient):

@@ -158,7 +158,8 @@ def test_duplicate_code(client):
     assert send(client, "POST", "/schools", {"name": "Kembar", "code": "contoh"}).status_code == 409
 
 
-PUBLIC = {"/health", "/auth/csrf", "/auth/login", "/auth/reset/otp", "/auth/reset/request", "/auth/reset/confirm"}
+PUBLIC = {"/branding/{subdomain}", "/branding/{subdomain}/logo",  # identitas di halaman masuk
+          "/health", "/auth/csrf", "/auth/login", "/auth/reset/otp", "/auth/reset/request", "/auth/reset/confirm"}
 
 
 def test_every_other_endpoint_requires_login(client):

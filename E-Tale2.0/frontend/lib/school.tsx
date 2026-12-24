@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
+import { brandStyle } from "./brand";
 import { useI18n } from "./i18n";
+import { useLevels } from "./levels";
 import { Field } from "./ui";
 
 export const PROFILE = ["npsn", "level", "ownership", "accreditation", "permit_number", "permit_date", "address",
   "village", "district", "city", "province", "postal_code", "phone", "email", "website", "principal_name",
-  "contact_name", "contact_phone"] as const;
+  "contact_name", "contact_phone", "color"] as const;
 export type Profile = Partial<Record<(typeof PROFILE)[number], string | null>>;
 export type LogoChange = File | "remove" | null;
 export const MAX_LOGO = 500 * 1024;
@@ -16,10 +18,12 @@ export const logoUrl = (school: { id: string; updated_at: string }) =>
 const PHONE = "\\+?[0-9\\(\\) \\-]{6,20}";
 
 /** Isian profil sekolah. Semuanya boleh dikosongkan. */
-export function SchoolFields({ value, onChange, current, logo, onLogo }: {
+export function SchoolFields({ value, onChange, current, logo, onLogo, subdomain, onSubdomain }: {
   value: Profile; onChange: (v: Profile) => void; current?: string; logo: LogoChange; onLogo: (v: LogoChange) => void;
+  subdomain?: string; onSubdomain?: (v: string) => void;
 }) {
   const { t } = useI18n();
+  const levels = useLevels();
   const [tooBig, setTooBig] = useState(false);
   const input = (key: keyof Profile, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={t(`p_${key}`)} required={false} value={value[key] ?? ""} {...props}
@@ -40,7 +44,7 @@ export function SchoolFields({ value, onChange, current, logo, onLogo }: {
       <h3>{t("secIdentity")}</h3>
       <div className="grid2">
         {input("npsn", { inputMode: "numeric", pattern: "[0-9]{8}", maxLength: 8, title: t("hintNpsn") })}
-        {choice("level", [...same(["TK", "SD", "SMP", "SMA", "SMK"]), ["Terpadu", t("integrated")], ["Lainnya", t("other")]])}
+        {choice("level", [...levels.filter((l) => l.status === "active" || l.code === value.level).map((l) => [l.code, `${l.code} – ${l.name}`] as [string, string]), ["Terpadu", t("integrated")], ["Lainnya", t("other")]])}
         {choice("ownership", [["negeri", t("public")], ["swasta", t("private")]])}
         {choice("accreditation", [...same(["A", "B", "C"]), ["Belum", t("notYet")]])}
         {input("permit_number", { maxLength: 100 })}
@@ -82,6 +86,25 @@ export function SchoolFields({ value, onChange, current, logo, onLogo }: {
         }} />
       </label>
       <p className={tooBig ? "alert" : "muted"} role={tooBig ? "alert" : undefined}>{t("logoHint")}</p>
+      <h3>{t("secIdentityLook")}</h3>
+      <div className="grid2">
+        <div className="field">{t("p_color")}
+          <label className="plain"><input type="checkbox" checked={!!value.color} onChange={(e) => onChange({ ...value, color: e.target.checked ? "#224a78" : "" })} /> {t("useColor")}</label>
+          {value.color && (
+            <div className="colorrow">
+              <input type="color" aria-label={t("p_color")} value={value.color} onChange={(e) => onChange({ ...value, color: e.target.value })} />
+              <span className="swatch" style={brandStyle(value.color)}>{t("colorPreview")}</span>
+            </div>
+          )}
+        </div>
+        {subdomain !== undefined && (
+          <div>
+            <Field label={t("subdomain")} required={false} disabled={!onSubdomain} minLength={3} maxLength={40} pattern="[a-z0-9][a-z0-9\\-]*[a-z0-9]"
+              value={subdomain} onChange={(e) => onSubdomain?.(e.target.value.toLowerCase())} />
+            <p className="muted small">{t("subdomainHint")}</p>
+          </div>
+        )}
+      </div>
     </>
   );
 }

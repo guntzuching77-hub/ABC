@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { get, patch, post, remove, upload } from "../../lib/api";
 import { Key, useI18n } from "../../lib/i18n";
+import { ProfileForm } from "../../lib/profile";
 import { useMe } from "../../lib/session";
 import { Column, DataTable, IconButton, StatusFilter, Stamps, useStampColumns } from "../../lib/table";
 import { Alert, Field, Shell, useAction } from "../../lib/ui";
@@ -177,6 +178,9 @@ export default function Users() {
                   </div>
                 )}
               </div>
+          {!isSuper && u.roles.some((r) => r.role === "student") && (
+            <ProfileForm key={u.id} id={u.id} onSaved={() => { setNote(`${u.name}: ${t("profileSaved")}`); setEdit(null); run(load); window.scrollTo({ top: 0 }); }} />
+          )}
           <button type="button" className="linkish" onClick={() => setEdit(null)}>{t("close")}</button>
         </div>
       )}

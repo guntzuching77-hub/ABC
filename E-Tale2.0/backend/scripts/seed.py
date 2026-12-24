@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app import config, security
 from app.db import SessionLocal
-from app.models import (ClassStudent, ClassTeacher, Foundation, MfaSecret, ParentChild, School, SchoolClass, User, UserRole)
+from app.models import (ClassStudent, ClassTeacher, EducationLevel, Foundation, MfaSecret, ParentChild, School, SchoolClass, User, UserRole)
 from app.users import clear_failures
 
 # (kunci, nama, email, hp, [(role, cakupan)]) — cakupan: kode sekolah, atau kode yayasan untuk role foundation
@@ -30,6 +30,8 @@ ACCOUNTS = [
 FOUNDATIONS = [("CONTOH", "Yayasan Contoh"), ("LAIN", "Yayasan Lain")]
 SCHOOLS = [("CONTOH", "Sekolah Contoh", "CONTOH"), ("CONTOH2", "Sekolah Contoh Dua", "CONTOH"),
            ("LUAR", "Sekolah Luar (berdiri sendiri)", None)]
+LEVELS = [("TK", "Taman Kanak-kanak", None, None), ("SD", "Sekolah Dasar", 1, 6), ("SMP", "Sekolah Menengah Pertama", 7, 9),
+          ("SMA", "Sekolah Menengah Atas", 10, 12), ("SMK", "Sekolah Menengah Kejuruan", 10, 12)]
 ASSIGNED = [("guru", "siswaA", "CONTOH"), ("guru", "siswaB", "CONTOH"), ("guru", "siswaC", "CONTOH"),
             ("guru", "siswaD", "CONTOH2")]
 
@@ -45,6 +47,8 @@ def get_or_add(db, model, code, **values):
 
 def seed(db, password: str) -> dict:
     """Aman dijalankan berulang: password semua akun contoh di-set ulang."""
+    levels = {code: get_or_add(db, EducationLevel, code, name=name, grade_from=low, grade_to=high)
+              for code, name, low, high in LEVELS}
     foundations = {code: get_or_add(db, Foundation, code, name=name) for code, name in FOUNDATIONS}
     schools = {code: get_or_add(db, School, code, name=name,
                                 foundation_id=foundations[f].id if f else None) for code, name, f in SCHOOLS}
@@ -77,7 +81,7 @@ def seed(db, password: str) -> dict:
             name = f"{code} 7A"
             room = db.scalar(select(SchoolClass).where(SchoolClass.school_id == school.id, SchoolClass.name == name))
             if not room:
-                room = SchoolClass(school_id=school.id, name=name, grade=7)
+                room = SchoolClass(school_id=school.id, name=name, grade=7, level_id=levels["SMP"].id)
                 db.add(room)
                 db.flush()
             db.add(ClassStudent(class_id=room.id, user_id=users[student].id))

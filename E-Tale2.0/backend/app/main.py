@@ -3,11 +3,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import config
-from .routers import auth, classes, logs, mfa, organizations, reset, students, users
+from .routers import (auth, branding, classes, dashboard, levels, logs, mfa, organizations, profiles, reset, settings,
+                      students, transfers, users)
 
 app = FastAPI(title="E-TALE 2.0 API", docs_url="/docs" if config.APP_ENV == "local" else None, redoc_url=None,
               openapi_url="/openapi.json" if config.APP_ENV == "local" else None)
-for module in (auth, mfa, reset, students, organizations, users, classes, logs):
+for module in (auth, mfa, reset, students, organizations, users, classes, logs, levels, settings, branding, transfers,
+               profiles, dashboard):
     app.include_router(module.router)
 
 
