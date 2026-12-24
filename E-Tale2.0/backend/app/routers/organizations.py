@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import audit, fail, require_csrf
-from ..models import EducationLevel, Foundation, LoginSession, School, touch
+from ..models import EducationLevel, Foundation, FoundationTransfer, LoginSession, School, touch
 from ..rbac import ALL, Ctx, context, deny, foundation_ids, scope, usable_foundation, usable_school
 from ..schemas import FoundationUpdate, NewFoundation, NewSchool, OrgUpdate, SchoolUpdate
 from ..stamps import stamps
@@ -177,11 +177,32 @@ def create_school(data: NewSchool, request: Request, ctx: Ctx = Depends(context)
     return school_json(db, ctx, row)
 
 
+def assign_foundation(db: Session, request: Request, ctx: Ctx, row: School, target: uuid.UUID | None):
+    """Super Admin menetapkan yayasan langsung, hanya bila sekolah belum punya yayasan atau yayasannya nonaktif.
+    Selain itu tetap lewat pindah yayasan dengan persetujuan dua pihak (ORG-06)."""
+    if not ctx.has("super_admin"):
+        deny(db, request, ctx, "assign_foundation", target=row.id)
+    if not usable_foundation(db, target):
+        fail(422, "inactive_org")
+    db.refresh(row, with_for_update=True)  # bergiliran dengan pengajuan dan persetujuan pindah
+    if usable_foundation(db, row.foundation_id):
+        fail(409, "needs_transfer")
+    if db.scalar(select(FoundationTransfer.id).where(FoundationTransfer.school_id == row.id,
+                                                     FoundationTransfer.status == "pending")):
+        fail(409, "transfer_pending")
+    before = db.get(Foundation, row.foundation_id).code if row.foundation_id else None
+    row.foundation_id = target
+    audit(db, request, "assign_foundation", actor=ctx.user.id, target=row.id, school=row.id,
+          detail={"before": {"foundation": before}, "after": {"foundation": db.get(Foundation, target).code}})
+
+
 @router.patch("/schools/{school_id}", dependencies=[Depends(require_csrf)])
 def update_school(school_id: uuid.UUID, data: SchoolUpdate, request: Request, ctx: Ctx = Depends(context),
                   db: Session = Depends(get_db)):
     row = one_school(db, request, ctx, school_id, "U", "update_school")
     sent = data.model_fields_set
+    if "foundation_id" in sent and data.foundation_id != row.foundation_id:
+        assign_foundation(db, request, ctx, row, data.foundation_id)
     if data.level != row.level and "level" in sent:
         check_level(db, data.level)
     if "subdomain" in sent and data.subdomain != row.subdomain:

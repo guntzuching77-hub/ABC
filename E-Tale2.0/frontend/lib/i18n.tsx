@@ -147,6 +147,10 @@ const id = {
   g_people: "Pengguna",
   g_system: "Sistem",
   e_inactive_org: "Sekolah atau yayasan itu sudah nonaktif.",
+  e_inactive_foundation: "{name} sedang nonaktif. Super Admin perlu mengaktifkannya dulu di menu Yayasan.",
+  e_inactive_school: "{name} sedang nonaktif. Super Admin perlu mengaktifkannya dulu di menu Sekolah.",
+  e_needs_transfer: "Yayasan sekolah ini masih aktif. Ajukan lewat menu Pindah yayasan.",
+  assignHint: "Sekolah ini belum punya yayasan yang aktif, jadi bisa langsung dipilih tanpa persetujuan.",
   del: "Hapus",
   confirmDelete: "Hapus permanen? Tidak bisa dibatalkan.",
   e_in_use: "Sudah dipakai, tidak bisa dihapus. Nonaktifkan saja.",
@@ -405,6 +409,10 @@ const en: typeof id = {
   g_people: "People",
   g_system: "System",
   e_inactive_org: "That school or foundation is inactive.",
+  e_inactive_foundation: "{name} is inactive. A Super Admin has to activate it first under Foundations.",
+  e_inactive_school: "{name} is inactive. A Super Admin has to activate it first under Schools.",
+  e_needs_transfer: "This school's foundation is still active. Use Foundation transfers instead.",
+  assignHint: "This school has no active foundation, so you can choose one directly without approval.",
   del: "Delete",
   confirmDelete: "Delete permanently? This cannot be undone.",
   e_in_use: "Already in use, so it cannot be deleted. Deactivate it instead.",
@@ -534,6 +542,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     setLang(next);
     try { localStorage.setItem("lang", next); } catch {}
   };
-  const error = (code: string) => (dict as Record<string, string>)[`e_${code}`] ?? dict.e_server;
+  // Server boleh menyertakan nama setelah titik dua, misalnya "inactive_foundation:Yayasan Contoh".
+  const error = (code: string) => {
+    const [key, ...name] = code.split(":");
+    return ((dict as Record<string, string>)[`e_${key}`] ?? dict.e_server).replace("{name}", () => name.join(":"));
+  };
   return <I18n.Provider value={{ t: (k) => dict[k], error, lang, toggle }}>{children}</I18n.Provider>;
 }

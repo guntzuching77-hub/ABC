@@ -102,7 +102,7 @@ def test_only_super_admin_changes_status(client):
         signin(client, who)
         assert send(client, "PATCH", f"/schools/{schools['CONTOH']}", {"status": "inactive"}).status_code == 403
     signin(client, "admin")
-    assert send(client, "PATCH", f"/schools/{schools['CONTOH']}", {"foundation_id": None}).status_code == 422
+    assert send(client, "PATCH", f"/schools/{schools['CONTOH']}", {"foundation_id": None}).status_code == 403
 
 
 def test_inactive_school_or_foundation_removes_access(client):

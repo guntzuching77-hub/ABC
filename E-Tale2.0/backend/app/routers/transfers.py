@@ -59,6 +59,17 @@ def one(db: Session, request: Request, ctx: Ctx, transfer_id: uuid.UUID, action:
     return row
 
 
+def inactive(db: Session, *foundations: uuid.UUID | None, school: School):
+    """Sebutkan mana yang nonaktif, supaya pengguna tahu apa yang harus diaktifkan."""
+    if school.status != "active":
+        name, code = school.name, "inactive_school"
+    else:
+        off = next(f for f in foundations if f and not usable_foundation(db, f))
+        name, code = db.get(Foundation, off).name, "inactive_foundation"
+    db.rollback()
+    fail(422, f"{code}:{name}")
+
+
 def names(db: Session, row: FoundationTransfer) -> dict:
     source = db.get(Foundation, row.from_foundation_id) if row.from_foundation_id else None
     return {"from": source.code if source else None, "to": db.get(Foundation, row.to_foundation_id).code}
@@ -92,7 +103,7 @@ def request_transfer(data: NewFoundationTransfer, request: Request, ctx: Ctx = D
     if target.id == school.foundation_id:
         fail(422, "same_foundation")
     if not usable_school(db, school.id):
-        fail(422, "inactive_org")
+        inactive(db, school.foundation_id, school=school)
     row = FoundationTransfer(school_id=school.id, from_foundation_id=school.foundation_id, to_foundation_id=target.id,
                              requested_as="from" if party else "platform", note=(data.note or "").strip() or None)
     if party:  # yang mengajukan sekaligus menyetujui untuk pihaknya
@@ -129,8 +140,7 @@ def approve(transfer_id: uuid.UUID, request: Request, ctx: Ctx = Depends(context
             db.rollback()
             fail(409, "transfer_closed")
         if not usable_school(db, school.id) or not usable_foundation(db, row.to_foundation_id):
-            db.rollback()
-            fail(422, "inactive_org")
+            inactive(db, school.foundation_id, row.to_foundation_id, school=school)
         # Hak akses yayasan dihitung dari kolom ini, jadi langsung ikut berpindah bersama datanya.
         school.foundation_id = row.to_foundation_id
         row.status, row.closed_at = "approved", now()
