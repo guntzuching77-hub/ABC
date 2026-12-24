@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { get, post } from "./api";
 import { useI18n } from "./i18n";
 import { ProfileCard } from "./profile";
+import { ChildScores } from "./scores";
 import { Alert, useAction } from "./ui";
 
 type Child = { id: string; name: string; consent: { granted: boolean; at: string } | null };
@@ -32,6 +33,7 @@ export function Children() {
             })}>{c.consent?.granted ? t("withdraw") : t("agree")}</button>
             <button className="linkish" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? "" : c.id)}>{t(open === c.id ? "close" : "studentProfile")}</button>
           </div>
+          <ChildScores id={c.id} />
           {open === c.id && <ProfileCard path={`/users/${c.id}/profile`} />}
         </div>
       ))}

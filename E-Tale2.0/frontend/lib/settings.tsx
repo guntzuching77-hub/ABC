@@ -2,9 +2,11 @@
 import { useEffect, useState } from "react";
 import { get, patch } from "./api";
 import { useI18n } from "./i18n";
+import { SKILLS } from "./kit";
 import { Alert, Field, useAction } from "./ui";
 
-type Settings = { teacher_materials: boolean; assessment_repeats: number; selling: "package" | "skill"; shared_teacher: "each" | "once" };
+type Settings = { teacher_materials: boolean; assessment_repeats: number; selling: "package" | "skill"; shared_teacher: "each" | "once";
+  fee_cycle: "monthly" | "yearly"; fee_skills: string };
 
 /** ORG-04. Bagian tagihan hanya bisa diubah Super Admin; role lain melihat nilainya. */
 export function SettingsForm({ school, canEdit, isSuper, onClose }: {
@@ -36,6 +38,19 @@ export function SettingsForm({ school, canEdit, isSuper, onClose }: {
           <label className="field">{t("selling")}
             <select disabled={!isSuper} value={s.selling} onChange={(e) => setS({ ...s, selling: e.target.value as Settings["selling"] })}>
               <option value="package">{t("sellPackage")}</option><option value="skill">{t("sellSkill")}</option>
+            </select>
+          </label>
+          {s.selling === "skill" && (
+            <fieldset disabled={!isSuper}><legend>{t("feeSkills")}</legend>
+              {SKILLS.map((k) => (
+                <label key={k} className="plain"><input type="checkbox" checked={s.fee_skills.split(",").includes(k)} onChange={(e) => setS({ ...s,
+                  fee_skills: SKILLS.filter((x) => (x === k ? e.target.checked : s.fee_skills.split(",").includes(x))).join(",") })} />{t(`sk_${k}`)}</label>
+              ))}
+            </fieldset>
+          )}
+          <label className="field">{t("feeCycle")}
+            <select disabled={!isSuper} value={s.fee_cycle} onChange={(e) => setS({ ...s, fee_cycle: e.target.value as Settings["fee_cycle"] })}>
+              <option value="monthly">{t("monthly")}</option><option value="yearly">{t("yearly")}</option>
             </select>
           </label>
           <label className="field">{t("sharedTeacher")}

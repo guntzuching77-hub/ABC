@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import fail
 from ..models import AuditLog, School, User, UserRole
+from ..models_content import Material, MaterialVersion
 from ..rbac import ALL, Ctx, assigned_students, context, deny, scope
 from .users import alias
 
@@ -33,8 +34,10 @@ def visibility(db: Session, ctx: Ctx):
         mine = assigned_students(ctx.user.id, ctx.school_id)
         conditions.append(AuditLog.actor_id.in_(mine) | (AuditLog.target_id.in_(mine)
                                                          & (AuditLog.school_id == ctx.school_id)))
-    if ctx.has("material_creator"):  # belum ada materi: hanya aktivitasnya sendiri
+    if ctx.has("material_creator"):  # aktivitasnya sendiri, dan pemakaian materinya
         conditions.append(AuditLog.actor_id == ctx.user.id)
+        conditions.append(AuditLog.target_id.in_(select(Material.id).where(Material.creator_id == ctx.user.id))
+                          & (AuditLog.result == "ok"))
     return or_(*conditions) if conditions else false()
 
 
@@ -48,6 +51,7 @@ def read_logs(request: Request, date_from: date | None = None, date_to: date | N
     if page < 1 or size not in SIZES:
         fail(422, "invalid_input")
     hidden = ctx.has("super_admin")
+    only_creator = {r.role for r in ctx.roles} == {"material_creator"}  # CR-03: tanpa data pribadi pemakai
     conditions = [] if schools == ALL else [visibility(db, ctx)]
     if date_from:
         conditions.append(AuditLog.time >= datetime.combine(date_from, time.min, WIB))
@@ -59,21 +63,24 @@ def read_logs(request: Request, date_from: date | None = None, date_to: date | N
         conditions.append(AuditLog.actor_role.contains(role, autoescape=True))
     if action:
         conditions.append(AuditLog.action == action)
-    if user.strip() and not hidden:  # Super Admin tidak bisa mencari lewat nama
+    if user.strip() and not hidden and not only_creator:  # Super Admin tidak bisa mencari lewat nama
         conditions.append(AuditLog.actor_id.in_(select(User.id).where(User.name.icontains(user.strip(), autoescape=True))))
     total = db.scalar(select(func.count()).select_from(AuditLog).where(*conditions))
     rows = list(db.scalars(select(AuditLog).where(*conditions).order_by(AuditLog.time.desc(), AuditLog.id)
                            .limit(size).offset((page - 1) * size)))
     ids = {i for r in rows for i in (r.actor_id, r.target_id) if i}
     names = {u.id: u.name for u in db.scalars(select(User).where(User.id.in_(ids)))}
+    # Objek log bisa berupa materi: tampilkan judulnya.
+    titles = dict(db.execute(select(Material.id, MaterialVersion.title).join(MaterialVersion, MaterialVersion.material_id == Material.id)
+                             .where(Material.id.in_(ids)).order_by(MaterialVersion.number)).all())
     school_names = {s.id: s.name for s in db.scalars(select(School).where(School.id.in_({r.school_id for r in rows})))}
 
     def who(i):
         if not i:
             return None
         if i not in names:
-            return str(i)[:8]
-        return alias(i) if hidden and i != ctx.user.id else names[i]
+            return titles.get(i, str(i)[:8])
+        return alias(i) if (hidden or only_creator) and i != ctx.user.id else names[i]
 
     def clean(detail):
         if not detail or not hidden:
@@ -83,4 +90,4 @@ def read_logs(request: Request, date_from: date | None = None, date_to: date | N
     return {"total": total, "page": page, "size": size, "items": [
         {"id": str(r.id), "time": r.time, "actor": who(r.actor_id), "role": r.actor_role,
          "school": school_names.get(r.school_id), "action": r.action, "object": who(r.target_id), "result": r.result,
-         "detail": clean(r.detail), "ip": None if hidden else r.ip} for r in rows]}
+         "detail": clean(r.detail), "ip": None if hidden or (only_creator and r.actor_id != ctx.user.id) else r.ip} for r in rows]}

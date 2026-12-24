@@ -37,12 +37,16 @@ class CreatorData(Strict):
     bank_holder: str | None = Field(default=None, max_length=120)
 
 
-class TextBlock(Strict):
+class PlainStrict(BaseModel):
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+
+
+class TextBlock(PlainStrict):
     type: Literal["heading", "text"]
     text: str = Field(min_length=1, max_length=20_000)
 
 
-class MediaBlock(Strict):
+class MediaBlock(PlainStrict):
     type: Literal["image", "audio", "video", "animation"]
     media_id: uuid.UUID
     caption: str | None = Field(default=None, max_length=300)

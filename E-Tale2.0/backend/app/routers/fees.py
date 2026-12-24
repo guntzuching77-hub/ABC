@@ -3,7 +3,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from .. import clock
@@ -90,8 +90,8 @@ def list_earnings(request: Request, party: Literal["", "system", "school", "crea
     if party:
         rules.append(Earning.party == party)
     # unpaid: siswa belum bayar | ready: siap dibayarkan | processing: payout dibuat | paid: sudah ditransfer
-    state = func.coalesce(Payout.status, func.replace(func.replace(Invoice.status, "open", "unpaid"), "paid", "ready"))
-    state = func.replace(state, "pending", "processing")
+    state = case((Payout.status == "paid", "paid"), (Payout.status == "pending", "processing"),
+                 (Invoice.status == "paid", "ready"), else_="unpaid")
     rows = db.execute(
         select(Earning.period, Earning.party, Earning.school_id, Earning.creator_id, Earning.material_id, Earning.pct,
                state.label("state"), func.count(Earning.invoice_id.distinct()), func.sum(Earning.base), func.sum(Earning.amount))

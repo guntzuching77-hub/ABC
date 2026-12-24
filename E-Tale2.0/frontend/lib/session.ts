@@ -7,6 +7,7 @@ export type Me = {
   id: string; name: string; roles: { role: string; school: string | null }[];
   schools: { id: string; name: string }[]; active_school_id: string | null;
   permissions: Record<string, string>; must_change_password: boolean;
+  billing: { level: "ok" | "warning" | "read_only" | "hidden" | "blocked"; days_late: number | null };
 };
 
 /** Pengguna yang sedang masuk. Mengalihkan ke login atau ganti password bila perlu. */

@@ -3,13 +3,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import config
-from .routers import (auth, branding, classes, dashboard, fees, invoices, levels, logs, mfa, organizations, plans,
-                      profiles, reset, settings, students, subscriptions, transfers, users)
+from .convert import MAX_BYTES
+from .routers import (assessments, attempts, auth, branding, classes, creators, dashboard, fees, invoices, levels, logs,
+                      materials, media, mfa, organizations, plans, profiles, questions, reset, settings, shares, shop,
+                      students, subscriptions, tags, transfers, users)
 
+MAX_BODY = max(MAX_BYTES.values()) + 1_000_000
 app = FastAPI(title="E-TALE 2.0 API", docs_url="/docs" if config.APP_ENV == "local" else None, redoc_url=None,
               openapi_url="/openapi.json" if config.APP_ENV == "local" else None)
 for module in (auth, mfa, reset, students, organizations, users, classes, logs, levels, settings, branding, transfers,
-               profiles, dashboard, plans, subscriptions, invoices, fees):
+               profiles, dashboard, plans, subscriptions, invoices, fees, tags, creators, materials, shop, shares, media,
+               questions, assessments, attempts):
     app.include_router(module.router)
 
 
@@ -22,6 +26,8 @@ async def invalid_input(request: Request, exc: RequestValidationError):
 
 @app.middleware("http")
 async def no_store(request: Request, call_next):
+    if int(request.headers.get("content-length") or 0) > MAX_BODY:
+        return JSONResponse({"detail": "media_too_big"}, status_code=413)
     response = await call_next(request)
     response.headers.setdefault("Cache-Control", "no-store")
     response.headers["X-Content-Type-Options"] = "nosniff"

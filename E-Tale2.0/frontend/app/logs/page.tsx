@@ -52,7 +52,7 @@ export default function Logs() {
         <div className="two">
           <select aria-label={t("role")} value={filter.role} onChange={(e) => set("role", e.target.value)}>
             <option value="">{t("allRoles")}</option>
-            {["super_admin", "foundation", "principal", "school_admin", "teacher", "student", "parent"].map((r) =>
+            {["super_admin", "foundation", "principal", "school_admin", "teacher", "student", "parent", "creator"].map((r) =>
               <option key={r} value={r}>{t(`role_${r}` as Key)}</option>)}
           </select>
           <select aria-label={t("activity")} value={filter.action} onChange={(e) => set("action", e.target.value)}>

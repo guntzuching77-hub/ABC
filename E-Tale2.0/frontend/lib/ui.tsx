@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useId, useState } from "react";
-import { ApiError, post } from "./api";
+import { useEffect, useId, useState } from "react";
+import { ApiError, get, post } from "./api";
 import { useI18n } from "./i18n";
 import { Icon, Nav } from "./menu";
 import { SidebarEdge, useSidebar } from "./sidebar";
+import type { Me } from "./session";
 import { brandStyle, useBrand } from "./brand";
 
-/** Halaman setelah login memakai menu aplikasi; halaman masuk memakai gambar sambutan. */
-const APP_PAGES = ["/", "/foundations", "/schools", "/users", "/classes", "/logs", "/levels", "/transfers"];
+/** Halaman masuk memakai gambar sambutan; sisanya memakai menu aplikasi. */
+const DOOR_PAGES = ["/login", "/mfa", "/forgot", "/reset", "/password"];
 
 const Bubble = () => (
   <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
@@ -25,7 +26,7 @@ export function Shell({ title, sub, back, right, children }: {
   right?: React.ReactNode; children: React.ReactNode;
 }) {
   const { lang, toggle } = useI18n();
-  const app = APP_PAGES.includes(usePathname());
+  const app = !DOOR_PAGES.includes(usePathname());
   const { brand, logo } = useBrand(app);
   const { width, small } = useSidebar();
   const [dragging, setDragging] = useState(false);
@@ -63,11 +64,21 @@ export function Shell({ title, sub, back, right, children }: {
             </button>
           </span>
         </header>
+        {app && <BillingBanner />}
         <div className="intro"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </main>
     </div>
   );
+}
+
+/** SUB-05: peringatan langganan yang lewat jatuh tempo. */
+function BillingBanner() {
+  const { t } = useI18n();
+  const [billing, setBilling] = useState<Me["billing"] | null>(null);
+  useEffect(() => { get<Me>("/auth/me").then((me) => setBilling(me.billing)).catch(() => {}); }, []);
+  if (!billing || billing.level === "ok") return null;
+  return <p className="alert" role="status">{t(`late_${billing.level}`)} {billing.days_late !== null && `(H+${billing.days_late})`}</p>;
 }
 
 /** Keluar: ada di setiap halaman aplikasi, di menu samping (layar lebar) dan di kepala halaman. */

@@ -1,4 +1,5 @@
 "use client";
+import { words } from "./words";
 import { createContext, useContext, useEffect, useState } from "react";
 
 const id = {
@@ -252,7 +253,7 @@ const id = {
   countEach: "Satu akun di tiap sekolah",
   countOnce: "Satu akun saja",
   billingLocked: "Cara jual dan hitungan guru memengaruhi tagihan, jadi hanya Super Admin yang bisa mengubahnya.",
-  settingsNote: "Pengaturan disimpan sekarang dan mulai berpengaruh saat fitur materi, assessment, dan tagihan tersedia.",
+  settingsNote: "Perubahan cara jual dan biaya belajar berlaku untuk tagihan yang terbit berikutnya.",
   secIdentityLook: "Tampilan sekolah",
   p_color: "Warna sekolah",
   useColor: "Pakai warna sendiri",
@@ -514,7 +515,7 @@ const en: typeof id = {
   countEach: "One account in each school",
   countOnce: "One account only",
   billingLocked: "Selling method and teacher counting affect billing, so only the Super Admin can change them.",
-  settingsNote: "Settings are stored now and take effect once materials, assessments and billing are available.",
+  settingsNote: "Changes to selling method and learning fee apply to invoices issued after this.",
   secIdentityLook: "School appearance",
   p_color: "School colour",
   useColor: "Use a custom colour",
@@ -525,7 +526,10 @@ const en: typeof id = {
   e_network: "Cannot reach the server.", e_server: "Something went wrong. Try again.",
 };
 
-export type Key = keyof typeof id;
+const pick = (n: 0 | 1) => Object.fromEntries(Object.entries(words).map(([k, v]) => [k, v[n]])) as Record<keyof typeof words, string>;
+const DICT = { id: { ...id, ...pick(0) }, en: { ...en, ...pick(1) } };
+
+export type Key = keyof typeof id | keyof typeof words;
 type Ctx = { t: (k: Key) => string; error: (code: string) => string; lang: "id" | "en"; toggle: () => void };
 const I18n = createContext<Ctx>(null!);
 export const useI18n = () => useContext(I18n);
@@ -536,7 +540,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     try { if (localStorage.getItem("lang") === "en") setLang("en"); } catch {}
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  const dict = lang === "id" ? id : en;
+  const dict = DICT[lang];
   const toggle = () => {
     const next = lang === "id" ? "en" : "id";
     setLang(next);
