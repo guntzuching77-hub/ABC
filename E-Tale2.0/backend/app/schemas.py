@@ -117,7 +117,7 @@ class NewSchool(NewOrg, SchoolProfile):
 
 
 class OrgUpdate(BaseModel):
-    model_config = {"extra": "forbid"}  # kode dan yayasan tidak bisa diubah lewat sini
+    model_config = {"extra": "forbid"}  # kode tidak bisa diubah lewat sini
     name: str | None = Field(default=None, min_length=3, max_length=120)
     status: Status | None = None
 
@@ -132,6 +132,7 @@ RESERVED = {"www", "api", "app", "admin", "mail", "smtp", "ftp", "static", "cdn"
 
 
 class SchoolUpdate(OrgUpdate, SchoolProfile):
+    foundation_id: uuid.UUID | None = None  # hanya Super Admin, lihat assign_foundation
     subdomain: str | None = Field(default=None, pattern=r"^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$")
 
     @field_validator("subdomain")

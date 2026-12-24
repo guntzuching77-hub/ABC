@@ -24,6 +24,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
   const [name, setName] = useState("");
   const [orgCode, setOrgCode] = useState("");
   const [foundation, setFoundation] = useState("");
+  const [assign, setAssign] = useState(""); // yayasan baru saat mengubah sekolah
   const [settings, setSettings] = useState<Org | null>(null);
   const [viewing, setViewing] = useState<{ of: Org; schools: Org[] } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -55,7 +56,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
   const school = kind === "schools";
   const profileOf = (o: Org) => Object.fromEntries((school ? PROFILE : FOUNDATION_PROFILE).map((k) => [k, o[k] ?? ""])) as Profile;
   const open = (o: Org | null) => {
-    setAdding(!o); setEditing(o); setProfile(o ? profileOf(o) : {}); setLogo(null); setPhoto(null);
+    setAdding(!o); setEditing(o); setProfile(o ? profileOf(o) : {}); setLogo(null); setPhoto(null); setAssign("");
   };
   const saveImages = async (id: string) => {
     for (const [image, change, done] of [["logo", logo, setLogo], ["photo", photo, setPhoto]] as const) {
@@ -127,6 +128,8 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
     ) },
   ];
   const activeFoundations = foundations.filter((f) => f.status === "active");
+  const current = foundations.find((f) => f.id === editing?.foundation_id);
+  const canAssign = school && !!isSuper && current?.status !== "active";
 
   return (
     <Shell title={t(kind)} back={{ href: "/", label: t("back") }}>
@@ -136,7 +139,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           e.preventDefault();
           run(async () => {
             await patch(`/${kind}/${editing.id}`, school
-              ? { name: editing.name, ...profile, ...(isSuper ? { subdomain: editing.subdomain || null } : {}) } : { name: editing.name, ...profile });
+              ? { name: editing.name, ...profile, ...(isSuper ? { subdomain: editing.subdomain || null } : {}), ...(assign ? { foundation_id: assign } : {}) } : { name: editing.name, ...profile });
             await saveImages(editing.id);
             refreshBrand();
             setEditing(null);
@@ -146,6 +149,17 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           <h2>{t("edit")}: {editing.code}</h2>
           <Field label={t("name")} minLength={3} maxLength={120} value={editing.name}
             onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          {canAssign && (
+            <>
+              <label className="field">{t("foundation")}
+                <select value={assign} onChange={(e) => setAssign(e.target.value)}>
+                  <option value="">{current ? `${current.name} (${t("inactive")})` : t("independent")}</option>
+                  {activeFoundations.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+              </label>
+              <p className="muted">{t("assignHint")}</p>
+            </>
+          )}
           {school && <SchoolFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo}
             current={editing.has_logo ? logoUrl(editing) : undefined} subdomain={editing.subdomain ?? ""}
             onSubdomain={isSuper ? (v) => setEditing({ ...editing, subdomain: v }) : undefined} />}

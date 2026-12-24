@@ -110,6 +110,7 @@ Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otoma
   `NEXT_PUBLIC_BASE_DOMAIN` (misalnya `etale.id`) saat build web, dan siapkan DNS serta sertifikat wildcard.
 - Pindah yayasan: pihak asal adalah yayasan sekarang, atau Admin Sekolah berakses penuh bila sekolah berdiri sendiri.
   Super Admin boleh mengajukan dan membatalkan, tetapi tidak bisa menyetujui.
+- Sekolah yang belum punya yayasan, atau yayasannya nonaktif: Super Admin memilih yayasannya langsung di Sekolah → Ubah.
 - Pengaturan sekolah baru **disimpan**; pengaruhnya menyusul bersama fitur materi, assessment, dan tagihan.
 - Super Admin tidak bisa membuka profil siswa. Log mencatat isian yang berubah, bukan nilainya.
 

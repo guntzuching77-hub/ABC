@@ -357,3 +357,56 @@ def test_reject_needs_reason_and_only_the_other_side(client, other):
     assert send(other, "POST", f"/transfers/{made['id']}/reject", {"reason": "  "}).status_code == 422
     rejected = send(other, "POST", f"/transfers/{made['id']}/reject", {"reason": " Sekolah belum siap "}).json()
     assert rejected["status"] == "rejected" and rejected["reject_reason"] == "Sekolah belum siap"
+
+
+def set_foundation_status(client, code, status):
+    assert send(client, "PATCH", f"/foundations/{_id(code)}", {"status": status}).status_code == 200
+
+
+def test_transfer_error_names_what_is_inactive(client, other):
+    signin(client, "superadmin")
+    schools = {s["code"]: s["id"] for s in client.get("/schools").json()}
+    ask = {"school_id": schools["CONTOH"], "to_code": "LAIN"}
+    made = send(client, "POST", "/transfers", ask).json()
+    signin(other, "yayasan.lain@example.test")  # tujuan setuju lebih dulu, lalu dinonaktifkan
+    assert send(other, "POST", f"/transfers/{made['id']}/approve").json()["status"] == "pending"
+    set_foundation_status(client, "LAIN", "inactive")
+    signin(other, "foundation")
+    late = send(other, "POST", f"/transfers/{made['id']}/approve")
+    assert late.status_code == 422 and late.json()["detail"] == "inactive_foundation:Yayasan Lain"
+    set_foundation_status(client, "LAIN", "active")
+    assert send(client, "POST", f"/transfers/{made['id']}/cancel").json()["status"] == "cancelled"
+    set_foundation_status(client, "CONTOH", "inactive")
+    assert send(client, "POST", "/transfers", ask).json()["detail"] == "inactive_foundation:Yayasan Contoh"
+    set_foundation_status(client, "CONTOH", "active")
+    assert send(client, "PATCH", f"/schools/{schools['CONTOH']}", {"status": "inactive"}).status_code == 200
+    assert send(client, "POST", "/transfers", ask).json()["detail"] == "inactive_school:Sekolah Contoh"
+
+
+def test_super_admin_assigns_foundation_only_when_none_is_active(client, other):
+    signin(client, "superadmin")
+    schools = {s["code"]: s["id"] for s in client.get("/schools").json()}
+    alone, owned, lain = f"/schools/{schools['LUAR']}", f"/schools/{schools['CONTOH']}", str(_id("LAIN"))
+    # Yayasannya masih aktif: harus lewat persetujuan dua pihak.
+    assert send(client, "PATCH", owned, {"foundation_id": lain}).json()["detail"] == "needs_transfer"
+    # Admin Sekolah tidak bisa menetapkan sendiri.
+    signin(other, "admin.lain@example.test")
+    assert send(other, "PATCH", alone, {"foundation_id": lain}).status_code == 403 and denied("assign_foundation")
+    # Permintaan yang masih menunggu harus diselesaikan dulu.
+    made = send(client, "POST", "/transfers", {"school_id": schools["LUAR"], "to_code": "LAIN"}).json()
+    assert send(client, "PATCH", alone, {"foundation_id": lain}).json()["detail"] == "transfer_pending"
+    send(client, "POST", f"/transfers/{made['id']}/cancel")
+    # Belum punya yayasan: langsung.
+    assert send(client, "PATCH", alone, {"foundation_id": lain, "city": "Bogor"}).json()["foundation_id"] == lain
+    assert send(client, "PATCH", alone, {"foundation_id": lain}).status_code == 200  # tidak berubah
+    # Yayasan lama nonaktif: langsung, tetapi hanya ke yayasan yang aktif.
+    set_foundation_status(client, "CONTOH", "inactive")
+    assert send(client, "PATCH", owned, {"foundation_id": None}).status_code == 422
+    assert send(client, "PATCH", owned, {"foundation_id": lain}).json()["foundation_id"] == lain
+    assert send(client, "PATCH", owned, {"foundation_id": str(_id("CONTOH"))}).json()["detail"] == "inactive_org"
+    signin(other, "yayasan.lain@example.test")
+    assert {"CONTOH", "LUAR"} <= {s["code"] for s in other.get("/schools").json()}
+    with SessionLocal() as db:
+        log = db.scalar(select(AuditLog).where(AuditLog.action == "assign_foundation", AuditLog.result == "ok",
+                                               AuditLog.target_id == schools["CONTOH"]))
+        assert log.detail == {"before": {"foundation": "CONTOH"}, "after": {"foundation": "LAIN"}}
