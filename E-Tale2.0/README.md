@@ -102,6 +102,8 @@ Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otoma
 | Pindah yayasan | `foundation@example.test` → Pindah yayasan → kode `LAIN`; setujui sebagai `yayasan.lain@example.test` |
 | Profil siswa dan TOEFL | User → Ubah pada akun siswa. Siswa melihatnya di beranda, orang tua lewat Anak saya |
 | Dashboard | Beranda Super Admin dan yayasan |
+| Sekolah milik yayasan | Yayasan → ikon toga (Lihat sekolah) |
+| Menu samping | Tarik tepi kanannya, atau tekan tombol panah. Klik dua kali di tepi untuk ukuran biasa |
 
 - Alamat sekolah di laptop: subdomain `contoh` dibuka lewat http://contoh.localhost:3000. Di server, isi
   `NEXT_PUBLIC_BASE_DOMAIN` (misalnya `etale.id`) saat build web, dan siapkan DNS serta sertifikat wildcard.

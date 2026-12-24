@@ -42,25 +42,8 @@ export function menuFor(me: Me): Item[] {
   return all.filter(([, ok]) => ok).map(([key]) => ({ key, href: `/${key}` }));
 }
 
-export function Cards({ me }: { me: Me }) {
-  const { t } = useI18n();
-  const items = menuFor(me);
-  if (!items.length) return null;
-  return (
-    <div className="tiles">
-      {items.map((i) => (
-        <Link className={`tile ${i.key}`} href={i.href} key={i.key}>
-          <span className="ico"><Icon name={i.key} /></span>
-          <strong>{t(i.key as Key)}</strong>
-          <small>{t(`d_${i.key}` as Key)}</small>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 /** Menu tetap: di samping pada layar lebar, di bawah pada HP. */
-export function Nav() {
+export function Nav({ small }: { small: boolean }) {
   const { t } = useI18n();
   const path = usePathname();
   const [me, setMe] = useState<Me | null>(null);
@@ -71,12 +54,12 @@ export function Nav() {
       {[{ key: "home" as const, href: "/" }, ...items].map((i, n, all) => (
         <Fragment key={i.key}>
           {GROUP[i.key] && GROUP[i.key] !== GROUP[all[n - 1]?.key] && <p className="group">{t(GROUP[i.key]!)}</p>}
-          <Link href={i.href} aria-current={path === i.href ? "page" : undefined}>
+          <Link href={i.href} title={small ? t(i.key as Key) : undefined} aria-current={path === i.href ? "page" : undefined}>
             <Icon name={i.key} /><span>{t(i.key as Key)}</span>
           </Link>
         </Fragment>
       ))}
-      <Link className="last" href="/password"><Icon name="password" /><span>{t("changeMine")}</span></Link>
+      <Link className="last" href="/password" title={small ? t("changeMine") : undefined}><Icon name="password" /><span>{t("changeMine")}</span></Link>
     </nav>
   );
 }

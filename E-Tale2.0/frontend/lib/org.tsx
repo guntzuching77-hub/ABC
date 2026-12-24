@@ -25,6 +25,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
   const [orgCode, setOrgCode] = useState("");
   const [foundation, setFoundation] = useState("");
   const [settings, setSettings] = useState<Org | null>(null);
+  const [viewing, setViewing] = useState<{ of: Org; schools: Org[] } | null>(null);
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState<Profile>({});
   const [logo, setLogo] = useState<LogoChange>(null);
@@ -83,8 +84,12 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
       ? foundations.find((f) => f.id === o.foundation_id)?.name : t("independent") }] : []),
     { label: t("h_status"), sort: "status", render: (o) => <span className={`badge ${o.status}`}>{t(o.status)}</span> },
     ...stampColumns,
-    ...(may("U") || school ? [{ label: t("h_actions"), render: (o: Org) => (
+    { label: t("h_actions"), render: (o: Org) => (
       <div className="actions">
+        {!school && <IconButton icon="school" tip={t("seeSchools")} name={o.name} disabled={busy} onClick={() => run(async () => {
+          const all = await get<Org[]>("/schools");
+          setViewing({ of: o, schools: all.filter((s) => s.foundation_id === o.id) });
+        })} />}
         {may("U") && <IconButton icon="edit" tip={t("edit")} name={o.name}
           onClick={() => open(o)} />}
         {school && <IconButton icon="gear" tip={t("settings")} name={o.name} onClick={() => setSettings(o)} />}
@@ -103,7 +108,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           }} />
         )}
       </div>
-    ) }] : []),
+    ) },
   ];
   const activeFoundations = foundations.filter((f) => f.status === "active");
 
@@ -171,7 +176,31 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
         </form>
       )}
       {settings && <SettingsForm school={settings} canEdit={!!may("U")} isSuper={!!isSuper} onClose={() => setSettings(null)} />}
-      {!editing && !adding && !settings && <div className="card">
+      {viewing && (
+        <div className="card">
+          <h2>{t("schoolsOf")} {viewing.of.name} ({viewing.schools.length})</h2>
+          {viewing.schools.length === 0 ? <p className="muted">{t("noSchoolsYet")}</p> : (
+            <div className="scroll">
+              <table className="data">
+                <thead><tr><th>{t("h_code")}</th><th>{t("name")}</th><th>{t("p_level")}</th><th>{t("p_city")}</th><th>{t("h_status")}</th></tr></thead>
+                <tbody>
+                  {viewing.schools.map((s) => (
+                    <tr key={s.id} data-testid="foundation-school">
+                      <td data-label={t("h_code")}><span className="mono">{s.code}</span></td>
+                      <td data-label={t("name")}><strong>{s.name}</strong></td>
+                      <td data-label={t("p_level")}>{s.level || "–"}</td>
+                      <td data-label={t("p_city")}>{s.city || "–"}</td>
+                      <td data-label={t("h_status")}><span className={`badge ${s.status}`}>{t(s.status)}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="actions"><button type="button" className="linkish" onClick={() => setViewing(null)}>{t("close")}</button></div>
+        </div>
+      )}
+      {!editing && !adding && !settings && !viewing && <div className="card">
         <div className="toolbar">
           <input type="search" aria-label={t("findCode")} placeholder={t("findCode")} value={list.q} onChange={(e) => list.setQ(e.target.value)} />
           {kind === "schools" && foundations.length > 0 && (

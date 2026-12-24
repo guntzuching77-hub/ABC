@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { refreshBrand } from "../lib/brand";
 import { Dashboard } from "../lib/dashboard";
-import { Cards } from "../lib/menu";
 import { ProfileCard } from "../lib/profile";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -81,7 +80,6 @@ export default function Home() {
         </label>
       )}
       {(isSuper || me.roles.some((r) => r.role === "foundation")) && <Dashboard all={!!isSuper} />}
-      <Cards me={me} />
       {me.roles.some((r) => r.role === "student") && <ProfileCard path="/profile" title={t("myProfile")} />}
       {me.roles.some((r) => r.role === "parent") && <Children />}
       {isTeacher && (
