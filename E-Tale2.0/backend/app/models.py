@@ -141,14 +141,16 @@ class School(Stamped, Base):
 class SchoolSettings(Stamped, Base):
     """ORG-04. Baris belum ada = semua nilai bawaan."""
     __tablename__ = "school_settings"
-    FIELDS = ("teacher_materials", "assessment_repeats", "selling", "shared_teacher")
-    BILLING = ("selling", "shared_teacher")  # memengaruhi tagihan: hanya Super Admin
+    FIELDS = ("teacher_materials", "assessment_repeats", "selling", "shared_teacher", "fee_cycle", "fee_skills")
+    BILLING = ("selling", "shared_teacher", "fee_cycle", "fee_skills")  # memengaruhi tagihan: hanya Super Admin
     TRACKED = FIELDS
     school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), primary_key=True)
     teacher_materials: Mapped[bool] = mapped_column(default=False)
     assessment_repeats: Mapped[int] = mapped_column(default=1)
     selling: Mapped[str] = mapped_column(String(10), default="package")      # package | skill
     shared_teacher: Mapped[str] = mapped_column(String(10), default="each")  # each = satu akun per sekolah | once
+    fee_cycle: Mapped[str] = mapped_column(String(10), default="monthly")    # biaya belajar siswa: monthly | yearly
+    fee_skills: Mapped[str] = mapped_column(String(80), default="")          # skill yang dijual bila selling = skill
 
 
 class FoundationTransfer(Stamped, Base):

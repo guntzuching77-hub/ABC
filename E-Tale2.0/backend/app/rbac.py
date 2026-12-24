@@ -3,12 +3,13 @@
 Aturan dasar: yang tidak tertulis di MATRIX berarti DITOLAK.
 """
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import billing
 from .db import get_db
 from .deps import audit, current_session, fail
 from .models import (SCHOOL_ROLES, ClassStudent, ClassTeacher, Foundation, LoginSession, School, SchoolClass, User,
@@ -54,6 +55,8 @@ class Ctx:
     school_id: uuid.UUID | None      # sekolah aktif (menu Ganti Sekolah)
     schools: list[School]            # sekolah yang boleh dipilih
     roles: list[UserRole]            # role platform/yayasan + role di sekolah aktif
+    billing: str = "ok"              # keterlambatan langganan: ok | warning | read_only | hidden | blocked
+    overdue: list = field(default_factory=list)  # tagihan yang menyebabkannya
 
     def has(self, role: str) -> bool:
         return any(r.role == role for r in self.roles)
@@ -68,20 +71,41 @@ def context_any(pair=Depends(current_session), db: Session = Depends(get_db)) ->
         .where(School.id.in_(ids), School.status == "active",
                (School.foundation_id.is_(None)) | (Foundation.status == "active"))
         .order_by(School.code)))
+    # SUB-05: sekolah atau yayasan yang menunggak 14 hari tidak bisa dibuka.
+    foundations = {r.foundation_id for r in user.roles if r.role == FA}
+    late_schools, late_foundations = billing.arrears(db, [s.id for s in schools], foundations)
+    blocked = {i for late in (late_schools, late_foundations) for i, (level, _) in late.items() if level == "blocked"}
+    was_member = bool(schools)
+    schools = [s for s in schools if s.id not in blocked]
     usable = [s.id for s in schools]
     school_id = session.active_school_id if session.active_school_id in usable else (usable[0] if usable else None)
     active_foundations = set(db.scalars(select(Foundation.id).where(Foundation.status == "active")))
     roles = [r for r in user.roles
              if (r.role in SCHOOL_ROLES and r.school_id == school_id and school_id)
-             or (r.role == FA and r.foundation_id in active_foundations)
+             or (r.role == FA and r.foundation_id in active_foundations - blocked)
              or r.role in (SA, PM)]
-    return Ctx(session, user, school_id, schools, roles)
+    late = [late_schools[school_id]] if school_id in late_schools else []
+    late += [state for i, state in late_foundations.items() if i not in blocked]
+    level = billing.worst(level for level, _ in late)
+    if not roles and (was_member or foundations) and blocked:
+        level = "blocked"
+    return Ctx(session, user, school_id, schools, roles, level, [invoice for _, invoice in late])
 
 
-def context(ctx: Ctx = Depends(context_any)) -> Ctx:
-    """Password sementara harus diganti dulu sebelum memakai fitur apa pun."""
+PAYING = ("/auth/", "/invoices", "/subscriptions", "/billing")  # tetap terbuka supaya tagihannya bisa dilihat
+
+
+def context(request: Request, ctx: Ctx = Depends(context_any)) -> Ctx:
+    """Password sementara harus diganti dulu, dan langganan yang menunggak dibatasi (PRD 3.2.1)."""
     if ctx.user.must_change_password:
         fail(403, "must_change_password")
+    if ctx.billing != "ok" and not ctx.has(SA) and not request.url.path.startswith(PAYING):
+        if ctx.billing == "blocked":
+            fail(403, "suspended")
+        if ctx.billing == "hidden":
+            fail(403, "data_hidden")
+        if ctx.billing == "read_only" and request.method in ("POST", "PUT", "DELETE"):
+            fail(403, "read_only")
     return ctx
 
 

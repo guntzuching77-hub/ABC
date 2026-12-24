@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import audit, fail, require_csrf
 from ..excel import MAX_IMPORT_BYTES, open_book, table as sheet_table, workbook
-from ..models import ClassStudent, ClassTeacher, EducationLevel, SchoolClass, User, UserRole, now, touch
+from ..models import ClassStudent, ClassTeacher, EducationLevel, SchoolClass, User, now, touch
 from ..rbac import Ctx, context, deny, scope
 from ..schemas import ClassUpdate, Member, NewClass, Promotion
 from ..stamps import stamps

@@ -50,3 +50,10 @@ SMTP_FROM = os.getenv("SMTP_FROM", "no-reply@etale.local")
 OUTBOX_FILE = os.getenv("OUTBOX_FILE", "outbox.log")
 if APP_ENV != "local" and not SMTP_HOST:
     raise RuntimeError("SMTP_HOST wajib diisi di server")
+
+# Media (MAT-03). Tanpa S3_BUCKET, file disimpan di folder MEDIA_DIR.
+# Kunci S3 dibaca dari AWS_ACCESS_KEY_ID dan AWS_SECRET_ACCESS_KEY.
+MEDIA_DIR = os.getenv("MEDIA_DIR", "media")
+S3_BUCKET = os.getenv("S3_BUCKET", "")
+S3_ENDPOINT = os.getenv("S3_ENDPOINT", "")  # kosong = AWS; isi untuk penyedia lain
+S3_REGION = os.getenv("S3_REGION", "")

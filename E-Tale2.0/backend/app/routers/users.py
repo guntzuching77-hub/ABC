@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request, UploadFile
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session
 
-from .. import security
+from .. import billing, security
 from ..db import get_db
 from ..deps import audit, fail, require_csrf, revoke_sessions
 from ..excel import MAX_IMPORT_BYTES, open_book, table as sheet_table
@@ -140,6 +140,13 @@ def taken(db: Session, email, phone) -> bool:
                 or (phone and db.scalar(select(User.id).where(User.phone == phone))))
 
 
+def check_quota(db: Session, school_id: uuid.UUID | None):
+    """SUB-01: akun baru ditolak bila kuota paket sudah penuh. Sekolah tanpa langganan tidak dibatasi."""
+    left = billing.quota_left(db, school_id) if school_id else None
+    if left is not None and left <= 0:
+        fail(409, "quota_full")
+
+
 def add_user(db: Session, name: str, email, phone, values: dict) -> tuple[User, str]:
     password = temporary_password()
     user = User(name=name.strip(), email=email, phone=phone, password_hash=security.hash_password(password),
@@ -204,6 +211,7 @@ def create_user(data: NewUser, request: Request, ctx: Ctx = Depends(context), db
         fail(422, str(e))
     if taken(db, email, phone):
         fail(409, "contact_taken")
+    check_quota(db, values["school_id"])
     user, password = add_user(db, data.name, email, phone, values)
     audit(db, request, "create_user", actor=ctx.user.id, target=user.id, school=values["school_id"],
           detail={"after": {"role": data.role, "status": "active"}})
@@ -221,6 +229,9 @@ def update_user(user_id: uuid.UUID, data: UserUpdate, request: Request, ctx: Ctx
         user.name = data.name.strip()
     if data.status and data.status != user.status:
         before["status"], after["status"] = user.status, data.status
+        if data.status == "active":
+            for school in {r.school_id for r in user.roles if r.school_id}:
+                check_quota(db, school)
         user.status = data.status
         if data.status == "inactive":
             revoke_sessions(db, user.id)
@@ -253,6 +264,8 @@ def add_role(user_id: uuid.UUID, data: RoleGrant, request: Request, ctx: Ctx = D
     if any(r.role == values["role"] and r.school_id == values["school_id"]
            and r.foundation_id == values["foundation_id"] for r in user.roles):
         fail(409, "role_exists")
+    if values["school_id"] not in {r.school_id for r in user.roles}:  # role kedua di sekolah sama: tetap satu akun
+        check_quota(db, values["school_id"])
     user.roles.append(UserRole(**values))
     touch(user, ctx.user.id)
     audit(db, request, "grant_role", actor=ctx.user.id, target=user.id, school=values["school_id"],
@@ -300,6 +313,7 @@ def transfer_student(user_id: uuid.UUID, data: Transfer, request: Request, ctx: 
         fail(422, "invalid_input")
     if not usable_school(db, new):
         fail(422, "inactive_org")
+    check_quota(db, new)
     end_classes(db, user.id, old)
     role.school_id = new
     touch(user, ctx.user.id)
@@ -392,6 +406,7 @@ def import_users(school_id: uuid.UUID, file: UploadFile, request: Request, ctx: 
         fail(422, "inactive_org")
     book = open_book(file.file.read(MAX_IMPORT_BYTES + 1))
     created, errors = [], []
+    left = billing.quota_left(db, school_id)
     for row in sheet_table(book.worksheets[0], {"nama", "role"}):
         role = row.get("role", "").lower()
         name = row.get("nama", "")
@@ -408,6 +423,9 @@ def import_users(school_id: uuid.UUID, file: UploadFile, request: Request, ctx: 
             continue
         if taken(db, email, phone):
             errors.append({"row": row["row"], "error": "contact_taken"})
+            continue
+        if left is not None and left <= len(created):
+            errors.append({"row": row["row"], "error": "quota_full"})
             continue
         values = check_grant(db, request, ctx, RoleGrant(role=role, school_id=school_id))
         user, password = add_user(db, name, email, phone, values)

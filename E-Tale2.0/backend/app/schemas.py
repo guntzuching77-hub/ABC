@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import config
+from .models_billing import SKILLS
 
 Identifier = Field(min_length=3, max_length=254)
 NewPassword = Field(min_length=config.PASSWORD_MIN, max_length=config.PASSWORD_MAX)
@@ -148,6 +149,19 @@ class SettingsUpdate(BaseModel):
     assessment_repeats: int | None = Field(default=None, ge=1, le=10)
     selling: Literal["package", "skill"] | None = None
     shared_teacher: Literal["each", "once"] | None = None
+    fee_cycle: Literal["monthly", "yearly"] | None = None
+    fee_skills: str | None = Field(default=None, max_length=80)
+
+    @field_validator("fee_skills")
+    @classmethod
+    def known_skills(cls, value):
+        """Dipisah koma, tanpa pengulangan, urutannya tetap."""
+        if value is None:
+            return None
+        wanted = {s for s in value.split(",") if s}
+        if not wanted <= set(SKILLS):
+            raise ValueError("fee_skills")
+        return ",".join(s for s in SKILLS if s in wanted)
 
 
 class LevelData(BaseModel):

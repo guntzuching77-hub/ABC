@@ -4,7 +4,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
-from .. import config, security
+from .. import clock, config, security
+from ..billing import arrears
 from ..db import get_db
 from ..deps import (CSRF_COOKIE, MFA_COOKIE, SESSION_COOKIE, audit, clear_cookie, create_session, current_session,
                     fail, issue_csrf, require_csrf, revoke_sessions, set_cookie, valid_csrf)
@@ -21,6 +22,15 @@ def pending_token(user: User) -> str:
     expires = int(datetime.now(timezone.utc).timestamp()) + config.MFA_PENDING_MINUTES * 60
     body = f"{user.id}.{expires}"
     return f"{body}.{security.mac('mfa-pending', body + user.password_hash)}"
+
+
+def suspended(db: Session, user: User) -> bool:
+    if not user.roles or any(r.role in ("super_admin", "material_creator") for r in user.roles):
+        return False
+    schools = {r.school_id for r in user.roles if r.school_id}
+    foundations = {r.foundation_id for r in user.roles if r.foundation_id}
+    late = {**(found := arrears(db, schools, foundations))[0], **found[1]}
+    return all(late.get(i, ("ok",))[0] == "blocked" for i in schools | foundations)
 
 
 @router.get("/csrf")
@@ -61,6 +71,11 @@ def login(data: Login, request: Request, response: Response, db: Session = Depen
         db.commit()
         return {"mfa_required": True}
 
+    if suspended(db, user):  # password benar, tetapi semua sekolah atau yayasannya menunggak 14 hari
+        audit(db, request, "login", "suspended", actor=user.id)
+        db.commit()
+        fail(403, "suspended")
+
     clear_failures(user)
     token = create_session(db, response, user)
     skipped = config.MFA_SKIP and user.has_role("super_admin")
@@ -90,6 +105,7 @@ def me(ctx: Ctx = Depends(context_any), db: Session = Depends(get_db)):
     schools = [{"id": str(s.id), "name": s.name} for s in ctx.schools]
     return {"id": str(user.id), "name": user.name, "roles": roles, "schools": schools,
             "active_school_id": str(ctx.school_id) if ctx.school_id else None,
+            "billing": {"level": ctx.billing, "days_late": max(((clock.today() - i.due_on).days for i in ctx.overdue), default=0)},
             "permissions": permissions(db, ctx), "must_change_password": user.must_change_password}
 
 

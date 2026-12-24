@@ -12,7 +12,8 @@ from ..schemas import SettingsUpdate
 from .organizations import one_school
 
 router = APIRouter(tags=["settings"])
-DEFAULTS = {"teacher_materials": False, "assessment_repeats": 1, "selling": "package", "shared_teacher": "each"}
+DEFAULTS = {"teacher_materials": False, "assessment_repeats": 1, "selling": "package", "shared_teacher": "each",
+            "fee_cycle": "monthly", "fee_skills": ""}
 
 
 def settings_of(db: Session, school_id: uuid.UUID) -> dict:

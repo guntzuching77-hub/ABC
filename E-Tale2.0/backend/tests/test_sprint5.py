@@ -163,7 +163,7 @@ def test_settings_defaults_and_who_may_change_what(client, other):
     path = f"/schools/{schools['CONTOH']}/settings"
     signin(client, "admin")
     assert client.get(path).json() == {"teacher_materials": False, "assessment_repeats": 1, "selling": "package",
-                                       "shared_teacher": "each"}
+                                       "shared_teacher": "each", "fee_cycle": "monthly", "fee_skills": ""}
     done = send(client, "PATCH", path, {"teacher_materials": True, "assessment_repeats": 3, "selling": "package"})
     assert done.json()["teacher_materials"] is True and client.get(path).json()["assessment_repeats"] == 3
     for billing in ({"selling": "skill"}, {"shared_teacher": "once"}):
