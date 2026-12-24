@@ -7,7 +7,7 @@ import { Column, DataTable, IconButton, useList } from "../../lib/table";
 import { Alert, Field, Shell, useAction } from "../../lib/ui";
 
 type Transfer = {
-  id: string; code: string; name: string; status: "pending" | "approved" | "rejected" | "cancelled"; note: string | null;
+  id: string; code: string; name: string; status: "pending" | "approved" | "rejected" | "cancelled"; note: string | null; reject_reason: string | null;
   from_name: string | null; to_name: string; requested_as: "platform" | "from"; from_at: string | null; to_at: string | null;
   created_at: string; updated_at: string; can_approve: boolean; can_reject: boolean; can_cancel: boolean;
 };
@@ -21,6 +21,7 @@ export default function Transfers() {
   const [schools, setSchools] = useState<Org[]>([]);
   const [foundations, setFoundations] = useState<Org[]>([]);
   const [form, setForm] = useState<{ school_id: string; to_code: string; note: string } | null>(null);
+  const [rejecting, setRejecting] = useState<{ row: Transfer; reason: string } | null>(null);
   const list = useList<Transfer>(rows ?? [], "pending");
   const isSuper = me?.roles.some((r) => r.role === "super_admin");
 
@@ -49,14 +50,14 @@ export default function Transfers() {
     { label: t("school"), sort: "name", render: (r) => <span className="stamp"><strong>{r.name}</strong>{r.note && <small>{r.note}</small>}</span> },
     { label: t("fromSide"), render: (r) => <span className="stamp">{r.from_name ?? t("independent")}{side(r, r.from_at)}</span> },
     { label: t("toSide"), render: (r) => <span className="stamp">{r.to_name}{side(r, r.to_at)}</span> },
-    { label: t("h_status"), sort: "status", render: (r) => <span className={`badge ${r.status}`}>{t(`tr_${r.status}`)}</span> },
+    { label: t("h_status"), sort: "status", render: (r) => <span className="stamp"><span className={`badge ${r.status}`}>{t(`tr_${r.status}`)}</span>{r.reject_reason && <small>{t("rejectedBecause")}: {r.reject_reason}</small>}</span> },
     { label: t("requested"), sort: "created", render: (r) => (
       <span className="stamp">{r.requested_as === "platform" ? "Super Admin" : r.from_name ?? r.name}<small>{when(r.created_at)}</small></span>
     ) },
     { label: t("h_actions"), render: (r) => (
       <div className="actions">
         {r.can_approve && <IconButton icon="on" tip={t("approve")} name={r.name} disabled={busy} onClick={() => act(r, "approve", "askApprove")} />}
-        {r.can_reject && !r.can_cancel && <IconButton icon="cross" tip={t("reject")} name={r.name} danger disabled={busy} onClick={() => act(r, "reject", "askReject")} />}
+        {r.can_reject && <IconButton icon="cross" tip={t("reject")} name={r.name} danger disabled={busy} onClick={() => setRejecting({ row: r, reason: "" })} />}
         {r.can_cancel && <IconButton icon="cross" tip={t("cancelTransfer")} name={r.name} danger disabled={busy} onClick={() => act(r, "cancel", "askCancel")} />}
       </div>
     ) },
@@ -67,6 +68,26 @@ export default function Transfers() {
   return (
     <Shell title={t("transfers")} sub={t("transferSub")} back={{ href: "/", label: t("back") }}>
       <Alert>{code && error(code)}</Alert>
+      {rejecting && (
+        <form className="card form" onSubmit={(e) => {
+          e.preventDefault();
+          const { row, reason } = rejecting;
+          run(async () => {
+            try { await post(`/transfers/${row.id}/reject`, { reason: reason.trim() }); setRejecting(null); }
+            finally { await load(); }
+          });
+        }}>
+          <h2>{t("rejectTitle")}: {rejecting.row.name}</h2>
+          <p className="muted">{rejecting.row.from_name ?? t("independent")} → {rejecting.row.to_name}</p>
+          <Field label={t("rejectReason")} minLength={3} maxLength={255} value={rejecting.reason}
+            onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })} />
+          <p className="muted">{t("rejectHint")}</p>
+          <div className="actions">
+            <button className="btn" disabled={busy}>{t("rejectSend")}</button>
+            <button type="button" className="linkish" onClick={() => setRejecting(null)}>{t("close")}</button>
+          </div>
+        </form>
+      )}
       {form ? (
         <form className="card form" onSubmit={(e) => {
           e.preventDefault();

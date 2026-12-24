@@ -96,7 +96,7 @@ input[type="file"] { max-width: 100%; font-family: inherit; }
 .nav a { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px;
   border-radius: 8px; color: var(--brand-ink, #c9d8ea); font-size: 11px; font-weight: 700; text-align: center; text-decoration: none; }
 .nav a[aria-current="page"] { background: color-mix(in srgb, var(--brand-ink, #fff) 18%, transparent); color: var(--brand-ink, #fff); }
-.nav .last, .nav .group { display: none; }
+.nav .last, .nav .group, .nav .logout { display: none; }
 .app main { max-width: none; padding-bottom: 96px; justify-content: flex-start; min-width: 0; }
 .app .intro h1 { font-size: 26px; font-weight: 800; }
 .app .card { border-width: 1px; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(13,36,64,.06); }
@@ -236,3 +236,13 @@ a.linkish { display: inline-flex; align-items: center; }
   .fold:hover { background: var(--sky); border-color: var(--blue); }
 }
 @media (prefers-reduced-motion: reduce) { .side, .grip::after { transition: none; } }
+
+/* Keluar di menu samping (layar lebar) */
+@media (min-width: 960px) {
+  .nav .logout { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px;
+    background: none; color: var(--brand-ink, #c9d8ea); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left; }
+  .nav .logout:hover { background: color-mix(in srgb, var(--brand-ink, #fff) 10%, transparent); }
+  .nav .logout:disabled { opacity: .6; cursor: default; }
+  .side.small .nav .logout { padding-inline: 9px; }
+  .side.small .nav .logout > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

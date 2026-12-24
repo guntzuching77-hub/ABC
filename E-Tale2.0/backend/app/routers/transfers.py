@@ -15,7 +15,7 @@ from ..db import get_db
 from ..deps import audit, fail, require_csrf
 from ..models import Foundation, FoundationTransfer, School, now
 from ..rbac import Ctx, context, deny, foundation_ids, transfer_school, usable_foundation, usable_school
-from ..schemas import NewFoundationTransfer
+from ..schemas import NewFoundationTransfer, RejectInput
 
 router = APIRouter(prefix="/transfers", tags=["transfers"])
 
@@ -32,17 +32,23 @@ def sides(ctx: Ctx, db: Session, row: FoundationTransfer) -> set[str]:
     return found
 
 
+def requester_side(row: FoundationTransfer) -> str | None:
+    """Pihak yang mengajukan. Pengajuan Super Admin tidak punya pihak pengaju."""
+    return "from" if row.requested_as == "from" else None
+
+
 def transfer_json(db: Session, ctx: Ctx, row: FoundationTransfer):
     school = db.get(School, row.school_id)
     source = db.get(Foundation, row.from_foundation_id) if row.from_foundation_id else None
     own = sides(ctx, db, row)
+    requester = requester_side(row)
     waiting = {s for s in ("from", "to") if not getattr(row, f"{s}_at")} if row.status == "pending" else set()
     # Nama orang dari pihak lain tidak ditampilkan, cukup nama organisasinya.
-    return {"id": str(row.id), "code": school.code, "name": school.name, "status": row.status, "note": row.note,
+    return {"id": str(row.id), "code": school.code, "name": school.name, "status": row.status, "note": row.note, "reject_reason": row.reject_reason,
             "from_name": source.name if source else None, "to_name": db.get(Foundation, row.to_foundation_id).name,
             "requested_as": row.requested_as, "from_at": row.from_at, "to_at": row.to_at, "closed_at": row.closed_at,
             "created_at": row.created_at, "updated_at": row.updated_at,
-            "can_approve": bool(own & waiting), "can_reject": bool(own) and row.status == "pending",
+            "can_approve": bool(own & waiting), "can_reject": bool(own - {requester}) and row.status == "pending",
             "can_cancel": row.status == "pending" and (ctx.has("super_admin") or "from" in own)}
 
 
@@ -145,10 +151,13 @@ def close(db: Session, request: Request, ctx: Ctx, row: FoundationTransfer, stat
 
 
 @router.post("/{transfer_id}/reject", dependencies=[Depends(require_csrf)])
-def reject(transfer_id: uuid.UUID, request: Request, ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
+def reject(transfer_id: uuid.UUID, data: RejectInput, request: Request, ctx: Ctx = Depends(context),
+           db: Session = Depends(get_db)):
+    """Pihak yang diminta menyetujui boleh menolak, dengan alasan. Pengaju memakai batalkan."""
     row = one(db, request, ctx, transfer_id, "reject_transfer")
-    if not sides(ctx, db, row):
+    if not sides(ctx, db, row) - {requester_side(row)} - {None}:
         deny(db, request, ctx, "reject_transfer", target=transfer_id)
+    row.reject_reason = data.reason
     return close(db, request, ctx, row, "rejected", "reject_transfer")
 
 

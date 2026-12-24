@@ -245,7 +245,7 @@ def test_super_admin_requests_but_cannot_approve(client, other):
     signin(other, "yayasan.lain@example.test")
     assert send(other, "POST", f"/transfers/{made['id']}/approve").json()["status"] == "pending"
     signin(other, "foundation")
-    assert send(other, "POST", f"/transfers/{made['id']}/reject").json()["status"] == "rejected"
+    assert send(other, "POST", f"/transfers/{made['id']}/reject", {"reason": "Belum siap"}).json()["status"] == "rejected"
     with SessionLocal() as db:
         assert db.scalar(select(School).where(School.code == "CONTOH")).foundation_id == _id("CONTOH")
 
@@ -345,3 +345,15 @@ def test_teacher_loses_profile_access_after_promotion(client, other, users):
     eight = room(client, "8A")
     send(client, "POST", "/classes/promote", {"moves": [{"from_id": seven["id"], "to_id": eight["id"], "student_ids": [a]}]})
     assert other.get(f"/users/{a}/profile").status_code == 403
+
+
+def test_reject_needs_reason_and_only_the_other_side(client, other):
+    signin(client, "foundation")  # yayasan asal mengajukan; ia tidak boleh menolak permintaannya sendiri
+    schools = {s["code"]: s["id"] for s in client.get("/schools").json()}
+    made = send(client, "POST", "/transfers", {"school_id": schools["CONTOH"], "to_code": "LAIN"}).json()
+    assert send(client, "POST", f"/transfers/{made['id']}/reject", {"reason": "Tidak jadi"}).status_code == 403
+    signin(other, "yayasan.lain@example.test")
+    assert send(other, "POST", f"/transfers/{made['id']}/reject", {}).status_code == 422
+    assert send(other, "POST", f"/transfers/{made['id']}/reject", {"reason": "  "}).status_code == 422
+    rejected = send(other, "POST", f"/transfers/{made['id']}/reject", {"reason": " Sekolah belum siap "}).json()
+    assert rejected["status"] == "rejected" and rejected["reject_reason"] == "Sekolah belum siap"

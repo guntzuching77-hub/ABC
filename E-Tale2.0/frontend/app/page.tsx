@@ -58,11 +58,7 @@ export default function Home() {
   const school = me.schools.find((s) => s.id === me.active_school_id);
   return (
     <Shell title={`${t("hello")}, ${me.name}`} sub={[roleNames, school?.name].filter(Boolean).join(" · ")}
-      right={<button className="linkish" disabled={busy} onClick={() => run(async () => {
-        try { await post("/auth/logout"); }
-        catch (e) { if (!(e instanceof ApiError && e.status === 401)) throw e; }
-        router.replace("/login");
-      })}>{t("logout")}</button>}>
+>
       <Alert>{code && error(code)}</Alert>
       {me.schools.length > 1 && (
         <label className="field">{t("switchSchool")}

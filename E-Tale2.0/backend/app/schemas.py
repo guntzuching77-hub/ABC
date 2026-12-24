@@ -171,6 +171,18 @@ class LevelStatus(BaseModel):
     status: Status
 
 
+class RejectInput(BaseModel):
+    reason: str = Field(min_length=3, max_length=255)
+
+    @field_validator("reason")
+    @classmethod
+    def not_blank(cls, value):
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("reason")
+        return value
+
+
 class NewFoundationTransfer(BaseModel):
     school_id: uuid.UUID
     to_code: str = Field(min_length=2, max_length=30)

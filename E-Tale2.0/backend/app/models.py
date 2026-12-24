@@ -169,6 +169,7 @@ class FoundationTransfer(Stamped, Base):
     status: Mapped[str] = mapped_column(String(10), default="pending")
     requested_as: Mapped[str] = mapped_column(String(10))  # platform | from
     note: Mapped[str | None] = mapped_column(String(255))
+    reject_reason: Mapped[str | None] = mapped_column(String(255))  # wajib saat ditolak
     from_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     from_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     to_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

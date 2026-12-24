@@ -16,6 +16,7 @@ const PATHS = {
   classes: "M4 5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2zm0 15a2 2 0 0 0 2 2h14v-4M8 8h8M8 12h5",
   logs: "M12 7v5l3 2M3.500 9a9 9 0 1 1-.500 3M3 4v5h5",
   password: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  logout: "M15 4h4v16h-4M10 16l4-4-4-4M14 12H4",
 };
 
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
@@ -43,7 +44,7 @@ export function menuFor(me: Me): Item[] {
 }
 
 /** Menu tetap: di samping pada layar lebar, di bawah pada HP. */
-export function Nav({ small }: { small: boolean }) {
+export function Nav({ small, footer }: { small: boolean; footer?: React.ReactNode }) {
   const { t } = useI18n();
   const path = usePathname();
   const [me, setMe] = useState<Me | null>(null);
@@ -59,6 +60,7 @@ export function Nav({ small }: { small: boolean }) {
           </Link>
         </Fragment>
       ))}
+      {footer}
       <Link className="last" href="/password" title={small ? t("changeMine") : undefined}><Icon name="password" /><span>{t("changeMine")}</span></Link>
     </nav>
   );

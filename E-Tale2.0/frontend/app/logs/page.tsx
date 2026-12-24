@@ -18,7 +18,7 @@ export default function Logs() {
   const [me] = useMe();
   const [data, setData] = useState<{ total: number; items: Log[] } | null>(null);
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
-  const [filter, setFilter] = useState({ date_from: "", date_to: "", school_id: "", user: "", role: "", action: "", page: 1 });
+  const [filter, setFilter] = useState({ date_from: "", date_to: "", school_id: "", user: "", role: "", action: "", page: 1, size: 20 });
   const hidden = me?.roles.some((r) => r.role === "super_admin");
 
   useEffect(() => {
@@ -83,9 +83,15 @@ export default function Logs() {
         </div>
         {data && (
           <div className="pager">
-            <button className="linkish" disabled={filter.page <= 1} onClick={() => setFilter({ ...filter, page: filter.page - 1 })}>{t("prev")}</button>
             <span className="muted">{t("total")}: {data.total}</span>
-            <button className="linkish" disabled={filter.page * 20 >= data.total} onClick={() => setFilter({ ...filter, page: filter.page + 1 })}>{t("next")}</button>
+            <select aria-label={t("perPage")} value={filter.size} onChange={(e) => setFilter({ ...filter, size: Number(e.target.value), page: 1 })}>
+              {[20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            <span className="pages">
+              <button className="linkish" disabled={filter.page <= 1} onClick={() => setFilter({ ...filter, page: filter.page - 1 })}>{t("prev")}</button>
+              <span className="muted">{filter.page} / {Math.max(1, Math.ceil(data.total / filter.size))}</span>
+              <button className="linkish" disabled={filter.page >= Math.ceil(data.total / filter.size)} onClick={() => setFilter({ ...filter, page: filter.page + 1 })}>{t("next")}</button>
+            </span>
           </div>
         )}
       </div>

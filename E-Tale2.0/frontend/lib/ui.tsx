@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { ApiError } from "./api";
+import { ApiError, post } from "./api";
 import { useI18n } from "./i18n";
-import { Nav } from "./menu";
+import { Icon, Nav } from "./menu";
 import { SidebarEdge, useSidebar } from "./sidebar";
 import { brandStyle, useBrand } from "./brand";
 
@@ -41,7 +41,7 @@ export function Shell({ title, sub, back, right, children }: {
       {app ? <>
         <aside className={`side${small ? " small" : ""}${dragging ? " dragging" : ""}`}
           style={{ "--side": `${width}px` } as React.CSSProperties}>
-          {small && brand && !logo ? <span className="brand"><Bubble /></span> : mark}<Nav small={small} />
+          {small && brand && !logo ? <span className="brand"><Bubble /></span> : mark}<Nav small={small} footer={<Logout side />} />
         </aside>
         <SidebarEdge onDrag={setDragging} />
       </> : <aside className="hero">
@@ -56,6 +56,7 @@ export function Shell({ title, sub, back, right, children }: {
         <header>
           {back ? <Link href={back.href} onClick={back.onClick}>← {back.label}</Link> : mark}
           <span className="right">
+            {app && <Logout />}
             {right}
             <button type="button" className="lang" onClick={toggle} aria-label="Bahasa / Language">
               {lang === "id" ? <><b>ID</b> · EN</> : <>ID · <b>EN</b></>}
@@ -66,6 +67,23 @@ export function Shell({ title, sub, back, right, children }: {
         {children}
       </main>
     </div>
+  );
+}
+
+/** Keluar: ada di setiap halaman aplikasi, di menu samping (layar lebar) dan di kepala halaman. */
+export function Logout({ side }: { side?: boolean }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const { busy, run } = useAction();
+  const out = () => run(async () => {
+    try { await post("/auth/logout"); }
+    catch (e) { if (!(e instanceof ApiError && e.status === 401)) throw e; }
+    router.replace("/login");
+  });
+  return side ? (
+    <button type="button" className="logout" disabled={busy} onClick={out}><Icon name="logout" /><span>{t("logout")}</span></button>
+  ) : (
+    <button type="button" className="linkish" disabled={busy} onClick={out}>{t("logout")}</button>
   );
 }
 
