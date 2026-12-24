@@ -5,11 +5,11 @@ import { ApiError, get, patch, post, remove, upload } from "./api";
 import { refreshBrand } from "./brand";
 import { useI18n } from "./i18n";
 import { SettingsForm } from "./settings";
-import { LogoChange, PROFILE, Profile, SchoolFields, logoUrl } from "./school";
+import { FOUNDATION_PROFILE, FoundationFields, LogoChange, PROFILE, Profile, SchoolFields, foundationImage, logoUrl } from "./school";
 import { Column, DataTable, IconButton, StatusFilter, Stamps, useList, useStampColumns } from "./table";
 import { Alert, Field, Shell, useAction } from "./ui";
 
-type Org = Stamps & Profile & { subdomain?: string | null; has_logo?: boolean; id: string; code: string; name: string; status: "active" | "inactive"; foundation_id?: string | null; in_use?: boolean };
+type Org = Stamps & Profile & { subdomain?: string | null; has_logo?: boolean; has_photo?: boolean; id: string; code: string; name: string; status: "active" | "inactive"; foundation_id?: string | null; in_use?: boolean };
 type Me = { permissions: Record<string, string>; roles: { role: string }[] };
 
 /** Layar yayasan dan sekolah. Tombol hanya bantuan tampilan; hak akses ditegakkan di server. */
@@ -29,6 +29,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState<Profile>({});
   const [logo, setLogo] = useState<LogoChange>(null);
+  const [photo, setPhoto] = useState<LogoChange>(null);
   const [byFoundation, setByFoundation] = useState("");
   const list = useList<Org>((rows ?? []).filter((r) => !byFoundation || (r.foundation_id ?? "none") === byFoundation));
   const stampColumns = useStampColumns<Org>();
@@ -52,13 +53,17 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
   const may = (letter: string) => me?.permissions[kind]?.includes(letter);
   const isSuper = me?.roles.some((r) => r.role === "super_admin");
   const school = kind === "schools";
-  const profileOf = (o: Org) => Object.fromEntries(PROFILE.map((k) => [k, o[k] ?? ""])) as Profile;
+  const profileOf = (o: Org) => Object.fromEntries((school ? PROFILE : FOUNDATION_PROFILE).map((k) => [k, o[k] ?? ""])) as Profile;
   const open = (o: Org | null) => {
-    setAdding(!o); setEditing(o); setProfile(o ? profileOf(o) : {}); setLogo(null);
+    setAdding(!o); setEditing(o); setProfile(o ? profileOf(o) : {}); setLogo(null); setPhoto(null);
   };
-  const saveLogo = async (id: string) => {
-    if (logo instanceof File) await upload(`/schools/${id}/logo`, logo);
-    else if (logo === "remove") await remove(`/schools/${id}/logo`);
+  const saveImages = async (id: string) => {
+    for (const [image, change, done] of [["logo", logo, setLogo], ["photo", photo, setPhoto]] as const) {
+      const path = `/${kind}/${id}/${image}`;
+      if (change instanceof File) await upload(path, change);
+      else if (change === "remove") await remove(path);
+      done(null);
+    }
   };
   const save = (id: string, data: { name?: string; status?: string } & Profile) => run(async () => {
     await patch(`/${kind}/${id}`, data);
@@ -71,7 +76,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
     { label: t("name"), sort: "name", render: (o) => (
       <span className="named">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {o.has_logo && <img className="logo" src={logoUrl(o)} alt="" />}
+        {o.has_logo && <img className="logo" src={school ? logoUrl(o) : foundationImage(o, "logo")} alt="" />}
         <span>
           <strong>{o.name}</strong>
           {o.city && <small className="muted">{o.city}</small>}
@@ -82,6 +87,17 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
     ) },
     ...(kind === "schools" ? [{ label: t("foundation"), render: (o: Org) => o.foundation_id
       ? foundations.find((f) => f.id === o.foundation_id)?.name : t("independent") }] : []),
+    ...(!school ? [{ label: t("f_person"), render: (o: Org) => o.full_name || o.phone || o.email || o.has_photo ? (
+      <span className="named">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {o.has_photo && <img className="logo photo" src={foundationImage(o, "photo")} alt="" />}
+        <span>
+          {o.full_name}
+          {o.phone && <small className="muted">{o.phone}</small>}
+          {o.email && <small className="muted">{o.email}</small>}
+        </span>
+      </span>
+    ) : "–" }] : []),
     { label: t("h_status"), sort: "status", render: (o) => <span className={`badge ${o.status}`}>{t(o.status)}</span> },
     ...stampColumns,
     { label: t("h_actions"), render: (o: Org) => (
@@ -120,8 +136,8 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           e.preventDefault();
           run(async () => {
             await patch(`/${kind}/${editing.id}`, school
-              ? { name: editing.name, ...profile, ...(isSuper ? { subdomain: editing.subdomain || null } : {}) } : { name: editing.name });
-            if (school) await saveLogo(editing.id);
+              ? { name: editing.name, ...profile, ...(isSuper ? { subdomain: editing.subdomain || null } : {}) } : { name: editing.name, ...profile });
+            await saveImages(editing.id);
             refreshBrand();
             setEditing(null);
             await load();
@@ -133,6 +149,9 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           {school && <SchoolFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo}
             current={editing.has_logo ? logoUrl(editing) : undefined} subdomain={editing.subdomain ?? ""}
             onSubdomain={isSuper ? (v) => setEditing({ ...editing, subdomain: v }) : undefined} />}
+          {!school && <FoundationFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo} photo={photo} onPhoto={setPhoto}
+            currentLogo={editing.has_logo ? foundationImage(editing, "logo") : undefined}
+            current={editing.has_photo ? foundationImage(editing, "photo") : undefined} />}
           <div className="actions">
             <button className="btn" disabled={busy}>{t("saveChanges")}</button>
             <button type="button" className="linkish" onClick={() => setEditing(null)}>{t("close")}</button>
@@ -144,12 +163,12 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
           e.preventDefault();
           run(async () => {
             const data = { name, code: orgCode };
-            const made = await post<Org>(`/${kind}`, school ? { ...data, ...profile, foundation_id: foundation || null } : data);
+            const made = await post<Org>(`/${kind}`, school ? { ...data, ...profile, foundation_id: foundation || null } : { ...data, ...profile });
             setName(""); setOrgCode(""); setAdding(false);
             try {
-              if (school) await saveLogo(made.id);
+              await saveImages(made.id);
             } catch (failed) {
-              setEditing(made); setLogo(null); // sekolah sudah tersimpan, hanya logonya yang gagal
+              setEditing(made); setLogo(null); setPhoto(null); // data sudah tersimpan, hanya gambarnya yang gagal
               throw failed;
             } finally {
               await load();
@@ -168,7 +187,8 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
               </select>
             </label>
           )}
-          {school && <SchoolFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo} />}
+          {school ? <SchoolFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo} />
+            : <FoundationFields value={profile} onChange={setProfile} logo={logo} onLogo={setLogo} photo={photo} onPhoto={setPhoto} />}
           <div className="actions">
             <button className="btn" disabled={busy}>{t("add")}</button>
             <button type="button" className="linkish" onClick={() => setAdding(false)}>{t("close")}</button>

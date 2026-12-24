@@ -172,6 +172,7 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 @media (min-width: 700px) { .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid2 .wide { grid-column: 1 / -1; } }
 .logo { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: #fff; flex: none; }
 .logo.big { width: 96px; height: 96px; }
+.logo.photo { object-fit: cover; border-radius: 50%; }
 .logorow, .named { display: flex; align-items: center; gap: 10px; }
 .named small { display: block; overflow-wrap: anywhere; }
 .named { min-width: 180px; }

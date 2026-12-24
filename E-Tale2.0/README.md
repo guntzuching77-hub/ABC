@@ -102,6 +102,7 @@ Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otoma
 | Pindah yayasan | `foundation@example.test` → Pindah yayasan → kode `LAIN`; setujui sebagai `yayasan.lain@example.test` |
 | Profil siswa dan TOEFL | User → Ubah pada akun siswa. Siswa melihatnya di beranda, orang tua lewat Anak saya |
 | Dashboard | Beranda Super Admin dan yayasan |
+| Data yayasan | Yayasan → Tambah atau Ubah: logo yayasan, serta nama lengkap, no HP, email, alamat, dan foto pengurusnya (semua boleh kosong) |
 | Sekolah milik yayasan | Yayasan → ikon toga (Lihat sekolah) |
 | Menu samping | Tarik tepi kanannya, atau tekan tombol panah. Klik dua kali di tepi untuk ukuran biasa |
 

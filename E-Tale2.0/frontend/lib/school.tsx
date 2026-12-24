@@ -8,14 +8,94 @@ import { Field } from "./ui";
 export const PROFILE = ["npsn", "level", "ownership", "accreditation", "permit_number", "permit_date", "address",
   "village", "district", "city", "province", "postal_code", "phone", "email", "website", "principal_name",
   "contact_name", "contact_phone", "color"] as const;
-export type Profile = Partial<Record<(typeof PROFILE)[number], string | null>>;
+export const FOUNDATION_PROFILE = ["full_name", "phone", "email", "address"] as const;
+export type Profile = Partial<Record<(typeof PROFILE)[number] | (typeof FOUNDATION_PROFILE)[number], string | null>>;
 export type LogoChange = File | "remove" | null;
 export const MAX_LOGO = 500 * 1024;
 
 export const logoUrl = (school: { id: string; updated_at: string }) =>
   `/api/schools/${school.id}/logo?v=${encodeURIComponent(school.updated_at)}`;
 
+export const foundationImage = (foundation: { id: string; updated_at: string }, image: "photo" | "logo") =>
+  `/api/foundations/${foundation.id}/${image}?v=${encodeURIComponent(foundation.updated_at)}`;
+
 const PHONE = "\\+?[0-9\\(\\) \\-]{6,20}";
+
+/** Foto dari HP bisa beberapa MB: dikecilkan di browser. Data lokasi di dalam foto ikut terbuang. */
+async function shrink(file: File): Promise<File> {
+  try {
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 600 / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const draw = canvas.getContext("2d")!;
+    draw.fillStyle = "#fff"; // latar foto transparan
+    draw.fillRect(0, 0, canvas.width, canvas.height);
+    draw.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    return blob ? new File([blob], "foto.jpg", { type: blob.type }) : file;
+  } catch {
+    return file; // bukan gambar: server yang menolak dengan pesan yang jelas
+  }
+}
+
+/** Pilih, ganti, atau hapus satu gambar. */
+function ImagePicker({ current, value, onChange, label, clear, alt, photo }: {
+  current?: string; value: LogoChange; onChange: (v: LogoChange) => void; label: string; clear: string; alt: string; photo?: boolean;
+}) {
+  const { t } = useI18n();
+  const [tooBig, setTooBig] = useState(false);
+  return (
+    <>
+      {current && value !== "remove" && !(value instanceof File) && (
+        <div className="logorow">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={photo ? "logo big photo" : "logo big"} src={current} alt={alt} />
+          <button type="button" className="linkish" onClick={() => onChange("remove")}>{clear}</button>
+        </div>
+      )}
+      <label className="field">{label}
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
+          const input = e.target;
+          const picked = input.files?.[0];
+          const file = picked && photo ? await shrink(picked) : picked;
+          const big = !!file && file.size > MAX_LOGO;
+          setTooBig(big);
+          if (big) input.value = "";
+          onChange(file && !big ? file : null);
+        }} />
+      </label>
+      <p className={tooBig ? "alert" : "muted"} role={tooBig ? "alert" : undefined}>{t(photo && !tooBig ? "photoHint" : "logoHint")}</p>
+    </>
+  );
+}
+
+/** Data pengurus dan kontak yayasan. Semuanya boleh dikosongkan. */
+export function FoundationFields({ value, onChange, current, photo, onPhoto, currentLogo, logo, onLogo }: {
+  value: Profile; onChange: (v: Profile) => void; current?: string; photo: LogoChange; onPhoto: (v: LogoChange) => void;
+  currentLogo?: string; logo: LogoChange; onLogo: (v: LogoChange) => void;
+}) {
+  const { t } = useI18n();
+  const input = (key: (typeof FOUNDATION_PROFILE)[number], props: React.InputHTMLAttributes<HTMLInputElement>) => (
+    <Field label={t(`f_${key}`)} required={false} value={value[key] ?? ""} {...props}
+      onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+  );
+  return (
+    <>
+      <h3>{t("f_logo")}</h3>
+      <ImagePicker current={currentLogo} value={logo} onChange={onLogo} label={t("chooseLogo")} clear={t("removeLogo")} alt={t("f_logo")} />
+      <h3>{t("f_person")}</h3>
+      <div className="grid2">
+        <div className="wide">{input("full_name", { maxLength: 120, autoComplete: "off" })}</div>
+        {input("phone", { type: "tel", pattern: PHONE })}
+        {input("email", { type: "email", maxLength: 254 })}
+        <div className="wide">{input("address", { maxLength: 255 })}</div>
+      </div>
+      <ImagePicker photo current={current} value={photo} onChange={onPhoto} label={t("choosePhoto")} clear={t("removePhoto")} alt={t("f_photo")} />
+    </>
+  );
+}
 
 /** Isian profil sekolah. Semuanya boleh dikosongkan. */
 export function SchoolFields({ value, onChange, current, logo, onLogo, subdomain, onSubdomain }: {
@@ -24,12 +104,11 @@ export function SchoolFields({ value, onChange, current, logo, onLogo, subdomain
 }) {
   const { t } = useI18n();
   const levels = useLevels();
-  const [tooBig, setTooBig] = useState(false);
-  const input = (key: keyof Profile, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const input = (key: (typeof PROFILE)[number], props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={t(`p_${key}`)} required={false} value={value[key] ?? ""} {...props}
       onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
   );
-  const choice = (key: keyof Profile, options: [string, string][]) => (
+  const choice = (key: (typeof PROFILE)[number], options: [string, string][]) => (
     <label className="field">{t(`p_${key}`)}
       <select value={value[key] ?? ""} onChange={(e) => onChange({ ...value, [key]: e.target.value })}>
         <option value="">{t("choose")}</option>
@@ -69,23 +148,7 @@ export function SchoolFields({ value, onChange, current, logo, onLogo, subdomain
         {input("contact_phone", { type: "tel", pattern: PHONE })}
       </div>
       <h3>{t("secLogo")}</h3>
-      {current && logo !== "remove" && !(logo instanceof File) && (
-        <div className="logorow">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo big" src={current} alt={t("secLogo")} />
-          <button type="button" className="linkish" onClick={() => onLogo("remove")}>{t("removeLogo")}</button>
-        </div>
-      )}
-      <label className="field">{t("chooseLogo")}
-        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
-          const file = e.target.files?.[0];
-          const big = !!file && file.size > MAX_LOGO;
-          setTooBig(big);
-          if (big) e.target.value = "";
-          onLogo(file && !big ? file : null);
-        }} />
-      </label>
-      <p className={tooBig ? "alert" : "muted"} role={tooBig ? "alert" : undefined}>{t("logoHint")}</p>
+      <ImagePicker current={current} value={logo} onChange={onLogo} label={t("chooseLogo")} clear={t("removeLogo")} alt={t("secLogo")} />
       <h3>{t("secIdentityLook")}</h3>
       <div className="grid2">
         <div className="field">{t("p_color")}

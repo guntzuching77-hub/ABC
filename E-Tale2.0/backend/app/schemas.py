@@ -51,15 +51,35 @@ class SwitchSchool(BaseModel):
     school_id: uuid.UUID
 
 
-class NewFoundation(BaseModel):
+EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+PhoneText = Field(default=None, pattern=r"^\+?[0-9() -]{6,20}$")
+
+
+class Blankable(BaseModel):
+    """Isian kosong dari form disimpan sebagai tidak ada."""
+    @field_validator("*", mode="before")
+    @classmethod
+    def blank_is_empty(cls, value):
+        return (value.strip() or None) if isinstance(value, str) else value
+
+
+class NewOrg(BaseModel):
     name: str = OrgName
     code: str = OrgCode
 
 
-PhoneText = Field(default=None, pattern=r"^\+?[0-9() -]{6,20}$")
+class FoundationProfile(Blankable):
+    full_name: str | None = Field(default=None, max_length=120)
+    phone: str | None = PhoneText
+    email: str | None = Field(default=None, max_length=254, pattern=EMAIL)
+    address: str | None = Field(default=None, max_length=255)
 
 
-class SchoolProfile(BaseModel):
+class NewFoundation(NewOrg, FoundationProfile):
+    pass
+
+
+class SchoolProfile(Blankable):
     npsn: str | None = Field(default=None, pattern=r"^\d{8}$")
     level: str | None = Field(default=None, max_length=10)  # kode master jenjang, atau Terpadu/Lainnya
     ownership: Literal["negeri", "swasta"] | None = None
@@ -73,17 +93,12 @@ class SchoolProfile(BaseModel):
     province: str | None = Field(default=None, max_length=80)
     postal_code: str | None = Field(default=None, pattern=r"^\d{5}$")
     phone: str | None = PhoneText
-    email: str | None = Field(default=None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    email: str | None = Field(default=None, max_length=254, pattern=EMAIL)
     website: str | None = Field(default=None, max_length=200)
     principal_name: str | None = Field(default=None, max_length=120)
     contact_name: str | None = Field(default=None, max_length=120)
     contact_phone: str | None = PhoneText
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
-
-    @field_validator("*", mode="before")
-    @classmethod
-    def blank_is_empty(cls, value):
-        return (value.strip() or None) if isinstance(value, str) else value
 
     @field_validator("website")
     @classmethod
@@ -97,7 +112,7 @@ class SchoolProfile(BaseModel):
         return url
 
 
-class NewSchool(NewFoundation, SchoolProfile):
+class NewSchool(NewOrg, SchoolProfile):
     foundation_id: uuid.UUID | None = None
 
 
@@ -105,6 +120,10 @@ class OrgUpdate(BaseModel):
     model_config = {"extra": "forbid"}  # kode dan yayasan tidak bisa diubah lewat sini
     name: str | None = Field(default=None, min_length=3, max_length=120)
     status: Status | None = None
+
+
+class FoundationUpdate(OrgUpdate, FoundationProfile):
+    pass
 
 
 # Alamat yang dipakai sistem sendiri, tidak boleh menjadi alamat sekolah.

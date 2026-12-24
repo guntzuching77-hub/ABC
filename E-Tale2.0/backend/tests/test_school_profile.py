@@ -45,3 +45,38 @@ def test_super_admin_creates_school_with_profile_and_others_cannot_edit(client, 
     other.login(ADMIN)  # admin sekolah lain
     assert patch(other, f"/schools/{new['id']}", {"city": "X"}).status_code == 403
     assert logo(other, new["id"], PNG).status_code == 403
+
+
+def photo(client, foundation, content, image="photo"):
+    token = client.get("/auth/csrf").json()["csrf_token"]
+    return client.post(f"/foundations/{foundation}/{image}", files={"file": ("foto.png", content)},
+                       headers={"x-csrf-token": token})
+
+
+def test_foundation_profile_and_photo(client, other):
+    signin(client, SUPER)
+    made = client.act("/foundations", {"name": "Yayasan Baru", "code": "YB", "full_name": " Budi Contoh ",
+                                       "phone": "0812 3456 789", "email": "", "address": "Jl. Contoh 1"}).json()
+    assert (made["full_name"], made["email"], made["has_photo"]) == ("Budi Contoh", None, False)
+    url = f"/foundations/{made['id']}"
+    changed = patch(client, url, {"address": ""}).json()
+    assert changed["address"] is None and changed["phone"] == "0812 3456 789"
+    assert at(changed["updated_at"]) > at(made["updated_at"])
+    for bad in ({"phone": "abc"}, {"email": "x"}, {"full_name": "x" * 121}, {"npsn": "20101234"}):
+        assert patch(client, url, bad).status_code == 422, bad
+    assert client.get(f"{url}/photo").status_code == 404
+    assert photo(client, made["id"], b"<svg/>").json()["detail"] == "bad_image"
+    assert photo(client, made["id"], PNG).json()["has_photo"] is True
+    assert client.get(f"{url}/photo").content == PNG
+    both = photo(client, made["id"], PNG + b"1", "logo").json()  # logo terpisah dari foto pengurus
+    assert both["has_photo"] and both["has_logo"] and client.get(f"{url}/logo").content == PNG + b"1"
+    assert photo(client, made["id"], PNG, "name").status_code == 422
+    # Pengurus yayasan lain tidak bisa melihat atau mengubahnya.
+    signin(other, "foundation")
+    assert other.get(f"{url}/photo").status_code == 403 and photo(other, made["id"], PNG).status_code == 403
+    assert made["id"] not in [f["id"] for f in other.get("/foundations").json()]
+    mine = other.get("/foundations").json()[0]["id"]
+    assert patch(other, f"/foundations/{mine}", {"full_name": "Pengurus"}).json()["full_name"] == "Pengurus"
+    token = client.get("/auth/csrf").json()["csrf_token"]
+    assert client.delete(f"{url}/photo", headers={"x-csrf-token": token}).json()["has_photo"] is False
+    assert client.get("/foundations").json() and client.get(f"{url}/logo").status_code == 200

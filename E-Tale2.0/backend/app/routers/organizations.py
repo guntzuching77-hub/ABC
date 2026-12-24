@@ -1,7 +1,9 @@
 """RBAC-05: kelola yayasan dan sekolah. Tidak ada hapus, hanya nonaktif."""
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,7 +12,7 @@ from ..db import get_db
 from ..deps import audit, fail, require_csrf
 from ..models import EducationLevel, Foundation, LoginSession, School, touch
 from ..rbac import ALL, Ctx, context, deny, foundation_ids, scope, usable_foundation, usable_school
-from ..schemas import NewFoundation, NewSchool, OrgUpdate, SchoolUpdate
+from ..schemas import FoundationUpdate, NewFoundation, NewSchool, OrgUpdate, SchoolUpdate
 from ..stamps import stamps
 from ..usage import used_foundations, used_schools
 
@@ -19,8 +21,14 @@ router = APIRouter(tags=["organizations"])
 MAX_LOGO_BYTES = 500 * 1024
 
 
+def org_json(db: Session, ctx: Ctx, row: Foundation | School):
+    return {"id": str(row.id), "code": row.code, "name": row.name, "status": row.status, **stamps(db, ctx, row),
+            **{field: getattr(row, field) for field in row.PROFILE}}
+
+
 def foundation_json(db: Session, ctx: Ctx, f: Foundation):
-    return {"id": str(f.id), "code": f.code, "name": f.name, "status": f.status, **stamps(db, ctx, f)}
+    return {**org_json(db, ctx, f), "has_photo": f.photo_type is not None,
+            "has_logo": f.logo_type is not None}
 
 
 def foundation_rows(db: Session, ctx: Ctx, rows: list):
@@ -29,8 +37,7 @@ def foundation_rows(db: Session, ctx: Ctx, rows: list):
 
 
 def school_json(db: Session, ctx: Ctx, s: School):
-    return {**foundation_json(db, ctx, s), "foundation_id": str(s.foundation_id) if s.foundation_id else None,
-            **{field: getattr(s, field) for field in School.PROFILE}, "subdomain": s.subdomain, "has_logo": s.logo_type is not None}
+    return {**org_json(db, ctx, s), "foundation_id": str(s.foundation_id) if s.foundation_id else None, "subdomain": s.subdomain, "has_logo": s.logo_type is not None}
 
 
 def save(db: Session, row):
@@ -75,21 +82,35 @@ def create_foundation(data: NewFoundation, request: Request, ctx: Ctx = Depends(
                       db: Session = Depends(get_db)):
     if scope(db, ctx, "foundations", "C") is None:
         deny(db, request, ctx, "create_foundation")
-    row = Foundation(name=data.name.strip(), code=data.code.upper())
+    row = Foundation(name=data.name.strip(), code=data.code.upper(),
+                     **data.model_dump(include=set(Foundation.PROFILE)))
     save(db, row)
     audit(db, request, "create_foundation", actor=ctx.user.id, target=row.id)
     db.commit()
     return foundation_json(db, ctx, row)
 
 
-@router.patch("/foundations/{foundation_id}", dependencies=[Depends(require_csrf)])
-def update_foundation(foundation_id: uuid.UUID, data: OrgUpdate, request: Request, ctx: Ctx = Depends(context),
-                      db: Session = Depends(get_db)):
-    allowed = scope(db, ctx, "foundations", "U") is not None and (
+def one_foundation(db: Session, request: Request, ctx: Ctx, foundation_id: uuid.UUID, letter: str,
+                   action: str) -> Foundation:
+    allowed = scope(db, ctx, "foundations", letter) is not None and (
         ctx.has("super_admin") or foundation_id in foundation_ids(ctx))
     row = db.get(Foundation, foundation_id) if allowed else None
     if not row:
-        deny(db, request, ctx, "update_foundation", target=foundation_id)
+        deny(db, request, ctx, action, target=foundation_id)
+    return row
+
+
+def set_profile(row: Foundation | School, data: BaseModel):
+    """Hanya isian yang dikirim; yang tidak dikirim tetap."""
+    for field, value in data.model_dump(exclude_unset=True, include=set(row.PROFILE)).items():
+        setattr(row, field, value)
+
+
+@router.patch("/foundations/{foundation_id}", dependencies=[Depends(require_csrf)])
+def update_foundation(foundation_id: uuid.UUID, data: FoundationUpdate, request: Request,
+                      ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
+    row = one_foundation(db, request, ctx, foundation_id, "U", "update_foundation")
+    set_profile(row, data)
     apply_update(db, request, ctx, row, data, "update_foundation")
     return foundation_json(db, ctx, row)
 
@@ -169,8 +190,7 @@ def update_school(school_id: uuid.UUID, data: SchoolUpdate, request: Request, ct
         if data.subdomain and db.scalar(select(School.id).where(School.subdomain == data.subdomain)):
             fail(409, "subdomain_taken")
         row.subdomain = data.subdomain
-    for field, value in data.model_dump(exclude_unset=True, include=set(School.PROFILE)).items():
-        setattr(row, field, value)
+    set_profile(row, data)
     apply_update(db, request, ctx, row, data, "update_school", school=row.id)
     return school_json(db, ctx, row)
 
@@ -184,6 +204,53 @@ def image_type(content: bytes) -> str | None:
     if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
         return "image/webp"
     return None
+
+
+def read_image(file: UploadFile) -> tuple[bytes, str]:
+    content = file.file.read(MAX_LOGO_BYTES + 1)
+    if len(content) > MAX_LOGO_BYTES:
+        fail(422, "logo_too_big")
+    kind = image_type(content)
+    if not kind:
+        fail(422, "bad_image")
+    return content, kind
+
+
+FoundationImage = Literal["photo", "logo"]  # foto pengurus, logo yayasan
+
+
+@router.get("/foundations/{foundation_id}/{image}")
+def get_foundation_image(foundation_id: uuid.UUID, image: FoundationImage, request: Request,
+                         ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
+    row = one_foundation(db, request, ctx, foundation_id, "R", "read_foundation")
+    kind = getattr(row, f"{image}_type")
+    if not kind:
+        fail(404, f"no_{image}")
+    return Response(getattr(row, image), media_type=kind, headers={"X-Content-Type-Options": "nosniff"})
+
+
+def set_foundation_image(db: Session, request: Request, ctx: Ctx, row: Foundation, image: str,
+                         content: bytes | None, kind: str | None):
+    setattr(row, image, content)
+    setattr(row, f"{image}_type", kind)
+    touch(row, ctx.user.id)
+    audit(db, request, f"update_foundation_{image}", actor=ctx.user.id, target=row.id)
+    db.commit()
+    return foundation_json(db, ctx, row)
+
+
+@router.post("/foundations/{foundation_id}/{image}", dependencies=[Depends(require_csrf)])
+def upload_foundation_image(foundation_id: uuid.UUID, image: FoundationImage, file: UploadFile, request: Request,
+                            ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
+    row = one_foundation(db, request, ctx, foundation_id, "U", "update_foundation")
+    return set_foundation_image(db, request, ctx, row, image, *read_image(file))
+
+
+@router.delete("/foundations/{foundation_id}/{image}", dependencies=[Depends(require_csrf)])
+def delete_foundation_image(foundation_id: uuid.UUID, image: FoundationImage, request: Request,
+                            ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
+    row = one_foundation(db, request, ctx, foundation_id, "U", "update_foundation")
+    return set_foundation_image(db, request, ctx, row, image, None, None)
 
 
 @router.get("/schools/{school_id}/logo")
@@ -208,13 +275,7 @@ def upload_logo(school_id: uuid.UUID, file: UploadFile, request: Request, ctx: C
     row = one_school(db, request, ctx, school_id, "U", "update_school")
     if not usable_school(db, row.id):
         fail(422, "inactive_org")
-    content = file.file.read(MAX_LOGO_BYTES + 1)
-    if len(content) > MAX_LOGO_BYTES:
-        fail(422, "logo_too_big")
-    kind = image_type(content)
-    if not kind:
-        fail(422, "bad_image")
-    return set_logo(db, request, ctx, row, content, kind)
+    return set_logo(db, request, ctx, row, *read_image(file))
 
 
 @router.delete("/schools/{school_id}/logo", dependencies=[Depends(require_csrf)])
