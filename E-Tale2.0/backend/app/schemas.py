@@ -3,7 +3,7 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import config
 
@@ -51,17 +51,37 @@ class SwitchSchool(BaseModel):
     school_id: uuid.UUID
 
 
-class NewFoundation(BaseModel):
+EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+PhoneText = Field(default=None, pattern=r"^\+?[0-9() -]{6,20}$")
+
+
+class Blankable(BaseModel):
+    """Isian kosong dari form disimpan sebagai tidak ada."""
+    @field_validator("*", mode="before")
+    @classmethod
+    def blank_is_empty(cls, value):
+        return (value.strip() or None) if isinstance(value, str) else value
+
+
+class NewOrg(BaseModel):
     name: str = OrgName
     code: str = OrgCode
 
 
-PhoneText = Field(default=None, pattern=r"^\+?[0-9() -]{6,20}$")
+class FoundationProfile(Blankable):
+    full_name: str | None = Field(default=None, max_length=120)
+    phone: str | None = PhoneText
+    email: str | None = Field(default=None, max_length=254, pattern=EMAIL)
+    address: str | None = Field(default=None, max_length=255)
 
 
-class SchoolProfile(BaseModel):
+class NewFoundation(NewOrg, FoundationProfile):
+    pass
+
+
+class SchoolProfile(Blankable):
     npsn: str | None = Field(default=None, pattern=r"^\d{8}$")
-    level: Literal["TK", "SD", "SMP", "SMA", "SMK", "Terpadu", "Lainnya"] | None = None
+    level: str | None = Field(default=None, max_length=10)  # kode master jenjang, atau Terpadu/Lainnya
     ownership: Literal["negeri", "swasta"] | None = None
     accreditation: Literal["A", "B", "C", "Belum"] | None = None
     permit_number: str | None = Field(default=None, max_length=100)
@@ -73,16 +93,12 @@ class SchoolProfile(BaseModel):
     province: str | None = Field(default=None, max_length=80)
     postal_code: str | None = Field(default=None, pattern=r"^\d{5}$")
     phone: str | None = PhoneText
-    email: str | None = Field(default=None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    email: str | None = Field(default=None, max_length=254, pattern=EMAIL)
     website: str | None = Field(default=None, max_length=200)
     principal_name: str | None = Field(default=None, max_length=120)
     contact_name: str | None = Field(default=None, max_length=120)
     contact_phone: str | None = PhoneText
-
-    @field_validator("*", mode="before")
-    @classmethod
-    def blank_is_empty(cls, value):
-        return (value.strip() or None) if isinstance(value, str) else value
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
     @field_validator("website")
     @classmethod
@@ -96,18 +112,104 @@ class SchoolProfile(BaseModel):
         return url
 
 
-class NewSchool(NewFoundation, SchoolProfile):
+class NewSchool(NewOrg, SchoolProfile):
     foundation_id: uuid.UUID | None = None
 
 
 class OrgUpdate(BaseModel):
-    model_config = {"extra": "forbid"}  # kode dan yayasan tidak bisa diubah lewat sini
+    model_config = {"extra": "forbid"}  # kode tidak bisa diubah lewat sini
     name: str | None = Field(default=None, min_length=3, max_length=120)
     status: Status | None = None
 
 
-class SchoolUpdate(OrgUpdate, SchoolProfile):
+class FoundationUpdate(OrgUpdate, FoundationProfile):
     pass
+
+
+# Alamat yang dipakai sistem sendiri, tidak boleh menjadi alamat sekolah.
+RESERVED = {"www", "api", "app", "admin", "mail", "smtp", "ftp", "static", "cdn", "etale", "e-tale", "login", "status",
+            "support", "help", "staging", "test", "dev", "localhost"}
+
+
+class SchoolUpdate(OrgUpdate, SchoolProfile):
+    foundation_id: uuid.UUID | None = None  # hanya Super Admin, lihat assign_foundation
+    subdomain: str | None = Field(default=None, pattern=r"^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$")
+
+    @field_validator("subdomain")
+    @classmethod
+    def not_reserved(cls, value):
+        if value in RESERVED:
+            raise ValueError("subdomain")
+        return value
+
+
+class SettingsUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+    teacher_materials: bool | None = None
+    assessment_repeats: int | None = Field(default=None, ge=1, le=10)
+    selling: Literal["package", "skill"] | None = None
+    shared_teacher: Literal["each", "once"] | None = None
+
+
+class LevelData(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    grade_from: int | None = Field(default=None, ge=1, le=12)
+    grade_to: int | None = Field(default=None, ge=1, le=12)
+
+    @model_validator(mode="after")
+    def range_ok(self):
+        a, b = self.grade_from, self.grade_to
+        if (a is None) != (b is None) or (a is not None and a > b):
+            raise ValueError("grade_range")
+        return self
+
+
+class NewLevel(LevelData):
+    code: str = Field(min_length=1, max_length=10, pattern=r"^[A-Za-z0-9-]+$")
+
+
+class LevelStatus(BaseModel):
+    status: Status
+
+
+class RejectInput(BaseModel):
+    reason: str = Field(min_length=3, max_length=255)
+
+    @field_validator("reason")
+    @classmethod
+    def not_blank(cls, value):
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("reason")
+        return value
+
+
+class NewFoundationTransfer(BaseModel):
+    school_id: uuid.UUID
+    to_code: str = Field(min_length=2, max_length=30)
+    note: str | None = Field(default=None, max_length=255)
+
+
+class StudentProfileData(BaseModel):
+    model_config = {"extra": "forbid"}
+    nisn: str | None = Field(default=None, pattern=r"^\d{10}$")
+    gender: Literal["L", "P"] | None = None
+    birth_date: date | None = None
+    toefl_type: Literal["ITP", "iBT", "Junior", "Primary"] | None = None
+    toefl_score: float | None = Field(default=None, ge=0, le=990)
+    toefl_date: date | None = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def blank_is_empty(cls, value):
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("birth_date", "toefl_date")
+    @classmethod
+    def not_future(cls, value):
+        if value and not date(1900, 1, 1) <= value <= date.today():
+            raise ValueError("date")
+        return value
 
 
 RoleName = Literal["foundation", "school_admin", "principal", "teacher", "student", "parent", "material_creator"]
@@ -147,11 +249,22 @@ class ConsentInput(BaseModel):
 
 class NewClass(BaseModel):
     name: str = Field(min_length=1, max_length=60)
-    grade: int = Field(ge=1, le=12)
+    level_id: uuid.UUID
+    grade: int | None = Field(default=None, ge=1, le=12)  # kosong untuk jenjang tanpa grade
 
 
 class ClassUpdate(NewClass):
     pass
+
+
+class Move(BaseModel):
+    from_id: uuid.UUID
+    to_id: uuid.UUID | None = None  # kosong = lulus atau keluar dari kelas
+    student_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+class Promotion(BaseModel):
+    moves: list[Move] = Field(min_length=1, max_length=100)
 
 
 class Member(BaseModel):

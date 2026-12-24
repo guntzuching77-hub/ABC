@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { Cards } from "../lib/menu";
+import { refreshBrand } from "../lib/brand";
+import { Dashboard } from "../lib/dashboard";
+import { ProfileCard } from "../lib/profile";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, get, post } from "../lib/api";
@@ -20,6 +22,7 @@ export default function Home() {
   const [otp, setOtp] = useState<{ code: string; student_name: string } | null>(null);
   const [offline, setOffline] = useState(false);
   const [me, setMe] = useMe(() => setOffline(true));
+  const isSuper = me?.roles.some((r) => r.role === "super_admin");
   const isTeacher = me?.roles.some((r) => r.role === "teacher");
 
   const leaveIfLoggedOut = (e: unknown) => {
@@ -55,11 +58,7 @@ export default function Home() {
   const school = me.schools.find((s) => s.id === me.active_school_id);
   return (
     <Shell title={`${t("hello")}, ${me.name}`} sub={[roleNames, school?.name].filter(Boolean).join(" · ")}
-      right={<button className="linkish" disabled={busy} onClick={() => run(async () => {
-        try { await post("/auth/logout"); }
-        catch (e) { if (!(e instanceof ApiError && e.status === 401)) throw e; }
-        router.replace("/login");
-      })}>{t("logout")}</button>}>
+>
       <Alert>{code && error(code)}</Alert>
       {me.schools.length > 1 && (
         <label className="field">{t("switchSchool")}
@@ -69,13 +68,15 @@ export default function Home() {
               await post("/auth/switch-school", { school_id });
               setStudents([]);
               setMe(await get<Me>("/auth/me"));
+              refreshBrand();
             });
           }}>
             {me.schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
       )}
-      <Cards me={me} />
+      {(isSuper || me.roles.some((r) => r.role === "foundation")) && <Dashboard all={!!isSuper} />}
+      {me.roles.some((r) => r.role === "student") && <ProfileCard path="/profile" title={t("myProfile")} />}
       {me.roles.some((r) => r.role === "parent") && <Children />}
       {isTeacher && (
         <div className="card">

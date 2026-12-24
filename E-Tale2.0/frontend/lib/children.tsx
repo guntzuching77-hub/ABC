@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { get, post } from "./api";
 import { useI18n } from "./i18n";
+import { ProfileCard } from "./profile";
 import { Alert, useAction } from "./ui";
 
 type Child = { id: string; name: string; consent: { granted: boolean; at: string } | null };
@@ -10,6 +11,7 @@ export function Children() {
   const { t, error, lang } = useI18n();
   const { busy, code, run } = useAction();
   const [rows, setRows] = useState<Child[]>([]);
+  const [open, setOpen] = useState("");
   const load = async () => setRows(await get<Child[]>("/children"));
   useEffect(() => { run(load); }, []); // eslint-disable-line
   return (
@@ -28,7 +30,9 @@ export function Children() {
               await post(`/users/${c.id}/consent`, { granted: !c.consent?.granted });
               await load();
             })}>{c.consent?.granted ? t("withdraw") : t("agree")}</button>
+            <button className="linkish" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? "" : c.id)}>{t(open === c.id ? "close" : "studentProfile")}</button>
           </div>
+          {open === c.id && <ProfileCard path={`/users/${c.id}/profile`} />}
         </div>
       ))}
     </div>

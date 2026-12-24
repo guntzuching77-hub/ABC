@@ -105,6 +105,15 @@ def foundation_schools(db: Session, ctx: Ctx) -> set[uuid.UUID]:
     return set(db.scalars(select(School.id).where(School.foundation_id.in_(ids)))) if ids else set()
 
 
+def transfer_school(db: Session, ctx: Ctx) -> uuid.UUID | None:
+    """ORG-06: sekolah berdiri sendiri yang diwakili Admin Sekolah ini. Admin terbatas tidak bisa mewakili."""
+    if any(r.role == AD and not r.limits for r in ctx.roles):
+        school = db.get(School, ctx.school_id)
+        if not school.foundation_id:
+            return school.id
+    return None
+
+
 ALL = "all"
 
 
@@ -139,6 +148,8 @@ def permissions(db: Session, ctx: Ctx) -> dict[str, str]:
         letters = "".join(c for c in "CRUDA" if any(c in row.get(r.role, "") for r in ctx.roles))
         if letters:
             result[feature] = letters
+    if ctx.has(SA) or ctx.has(FA) or transfer_school(db, ctx):
+        result["transfers"] = "CRU"  # rinciannya per pihak, lihat routers/transfers.py
     return result
 
 

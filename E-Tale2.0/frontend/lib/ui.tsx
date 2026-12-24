@@ -1,23 +1,24 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { ApiError } from "./api";
+import { ApiError, post } from "./api";
 import { useI18n } from "./i18n";
-import { Nav } from "./menu";
+import { Icon, Nav } from "./menu";
+import { SidebarEdge, useSidebar } from "./sidebar";
+import { brandStyle, useBrand } from "./brand";
 
 /** Halaman setelah login memakai menu aplikasi; halaman masuk memakai gambar sambutan. */
-const APP_PAGES = ["/", "/foundations", "/schools", "/users", "/classes", "/logs"];
+const APP_PAGES = ["/", "/foundations", "/schools", "/users", "/classes", "/logs", "/levels", "/transfers"];
 
-const Logo = () => (
-  <span className="brand">
-    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-      <path d="M17 3C9 3 3 8.400 3 15c0 3.700 1.900 7 5 9.200V31l6.400-4.300c.8.100 1.700.300 2.600.300 8 0 14-5.400 14-12S25 3 17 3Z" fill="currentColor" />
-      <circle cx="11" cy="15" r="2" fill="#fff" /><circle cx="17" cy="15" r="2" fill="#fff" /><circle cx="23" cy="15" r="2" fill="#fff" />
-    </svg>
-    E-TALE
-  </span>
+const Bubble = () => (
+  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+    <path d="M17 3C9 3 3 8.400 3 15c0 3.700 1.900 7 5 9.200V31l6.400-4.300c.8.100 1.700.300 2.600.300 8 0 14-5.400 14-12S25 3 17 3Z" fill="currentColor" />
+    <circle cx="11" cy="15" r="2" fill="#fff" /><circle cx="17" cy="15" r="2" fill="#fff" /><circle cx="23" cy="15" r="2" fill="#fff" />
+  </svg>
 );
+
+const Logo = () => <span className="brand"><Bubble /><span>E-TALE</span></span>;
 
 export function Shell({ title, sub, back, right, children }: {
   title: string; sub?: string; back?: { href: string; label: string; onClick?: () => void };
@@ -25,10 +26,26 @@ export function Shell({ title, sub, back, right, children }: {
 }) {
   const { lang, toggle } = useI18n();
   const app = APP_PAGES.includes(usePathname());
+  const { brand, logo } = useBrand(app);
+  const { width, small } = useSidebar();
+  const [dragging, setDragging] = useState(false);
+  const mark = brand ? (
+    <span className="brand school">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {logo && <img className="logo" src={logo} alt="" />}
+      <span>{brand.name}<small>E-TALE</small></span>
+    </span>
+  ) : <Logo />;
   return (
-    <div className={app ? "page app" : "page"}>
-      {app ? <aside className="side"><Logo /><Nav /></aside> : <aside className="hero">
-        <Logo />
+    <div className={app ? "page app" : "page"} style={brandStyle(brand?.color)}>
+      {app ? <>
+        <aside className={`side${small ? " small" : ""}${dragging ? " dragging" : ""}`}
+          style={{ "--side": `${width}px` } as React.CSSProperties}>
+          {small && brand && !logo ? <span className="brand"><Bubble /></span> : mark}<Nav small={small} footer={<Logout side />} />
+        </aside>
+        <SidebarEdge onDrag={setDragging} />
+      </> : <aside className="hero">
+        {mark}
         <div className="bubbles" aria-hidden="true"><span>Hello!</span><span>Halo!</span><span>Let&apos;s learn</span></div>
         <div>
           <h2>{lang === "id" ? "Belajar bahasa Inggris sesuai kemampuan tiap siswa" : "English learning that fits each student"}</h2>
@@ -37,8 +54,9 @@ export function Shell({ title, sub, back, right, children }: {
       </aside>}
       <main>
         <header>
-          {back ? <Link href={back.href} onClick={back.onClick}>← {back.label}</Link> : <Logo />}
+          {back ? <Link href={back.href} onClick={back.onClick}>← {back.label}</Link> : mark}
           <span className="right">
+            {app && <Logout />}
             {right}
             <button type="button" className="lang" onClick={toggle} aria-label="Bahasa / Language">
               {lang === "id" ? <><b>ID</b> · EN</> : <>ID · <b>EN</b></>}
@@ -49,6 +67,23 @@ export function Shell({ title, sub, back, right, children }: {
         {children}
       </main>
     </div>
+  );
+}
+
+/** Keluar: ada di setiap halaman aplikasi, di menu samping (layar lebar) dan di kepala halaman. */
+export function Logout({ side }: { side?: boolean }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const { busy, run } = useAction();
+  const out = () => run(async () => {
+    try { await post("/auth/logout"); }
+    catch (e) { if (!(e instanceof ApiError && e.status === 401)) throw e; }
+    router.replace("/login");
+  });
+  return side ? (
+    <button type="button" className="logout" disabled={busy} onClick={out}><Icon name="logout" /><span>{t("logout")}</span></button>
+  ) : (
+    <button type="button" className="linkish" disabled={busy} onClick={out}>{t("logout")}</button>
   );
 }
 

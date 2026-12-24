@@ -1,8 +1,9 @@
-"""Tabel E-TALE (Sprint 1–2). Semua ID memakai UUID."""
+"""Tabel E-TALE (Sprint 1–5). Semua ID memakai UUID."""
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import LargeBinary, CheckConstraint, DateTime, ForeignKey, Index, Sequence, String, Text, UniqueConstraint, event, inspect, text
+from sqlalchemy import (LargeBinary, CheckConstraint, DateTime, ForeignKey, Index, Numeric, Sequence, String, Text,
+                        UniqueConstraint, event, inspect, text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
@@ -85,6 +86,17 @@ class Foundation(Stamped, Base):
     code: Mapped[str] = mapped_column(String(30), unique=True)
     name: Mapped[str] = mapped_column(String(120))
     status: Mapped[str] = mapped_column(String(10), default="active")
+    # Data pengurus (foto miliknya) dan logo yayasan, semuanya boleh kosong.
+    full_name: Mapped[str | None] = mapped_column(String(120))
+    phone: Mapped[str | None] = mapped_column(String(20))
+    email: Mapped[str | None] = mapped_column(String(254))
+    address: Mapped[str | None] = mapped_column(String(255))
+    photo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    photo_type: Mapped[str | None] = mapped_column(String(20))
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    logo_type: Mapped[str | None] = mapped_column(String(20))
+    PROFILE = ("full_name", "phone", "email", "address")
+    TRACKED = ("name", "status", *PROFILE)
 
 
 class School(Stamped, Base):
@@ -119,8 +131,50 @@ class School(Stamped, Base):
     logo_type: Mapped[str | None] = mapped_column(String(20))
     PROFILE = ("npsn", "level", "ownership", "accreditation", "permit_number", "permit_date", "address", "village",
                "district", "city", "province", "postal_code", "phone", "email", "website", "principal_name",
-               "contact_name", "contact_phone")
-    TRACKED = ("name", "status", *PROFILE)
+               "contact_name", "contact_phone", "color")
+    # Identitas sekolah (ORG-05). Subdomain hanya ditetapkan Super Admin.
+    color: Mapped[str | None] = mapped_column(String(7))
+    subdomain: Mapped[str | None] = mapped_column(String(40), unique=True)
+    TRACKED = ("name", "status", "foundation_id", "subdomain", *PROFILE)
+
+
+class SchoolSettings(Stamped, Base):
+    """ORG-04. Baris belum ada = semua nilai bawaan."""
+    __tablename__ = "school_settings"
+    FIELDS = ("teacher_materials", "assessment_repeats", "selling", "shared_teacher")
+    BILLING = ("selling", "shared_teacher")  # memengaruhi tagihan: hanya Super Admin
+    TRACKED = FIELDS
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), primary_key=True)
+    teacher_materials: Mapped[bool] = mapped_column(default=False)
+    assessment_repeats: Mapped[int] = mapped_column(default=1)
+    selling: Mapped[str] = mapped_column(String(10), default="package")      # package | skill
+    shared_teacher: Mapped[str] = mapped_column(String(10), default="each")  # each = satu akun per sekolah | once
+
+
+class FoundationTransfer(Stamped, Base):
+    """ORG-06: sekolah pindah yayasan setelah pihak asal dan tujuan sama-sama setuju."""
+    __tablename__ = "foundation_transfers"
+    __table_args__ = (
+        Index("uq_one_pending_transfer", "school_id", unique=True, postgresql_where=text("status = 'pending'")),
+        CheckConstraint("status IN ('pending','approved','rejected','cancelled')", name="transfer_status"),
+        CheckConstraint("status <> 'approved' OR (from_at IS NOT NULL AND to_at IS NOT NULL)",
+                        name="transfer_both_approved"),
+        CheckConstraint("from_foundation_id IS DISTINCT FROM to_foundation_id", name="transfer_moves"),
+    )
+    TRACKED = ("status", "from_at", "to_at")
+    id: Mapped[uuid.UUID] = pk()
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    from_foundation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("foundations.id"))  # kosong = berdiri sendiri
+    to_foundation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("foundations.id"))
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    requested_as: Mapped[str] = mapped_column(String(10))  # platform | from
+    note: Mapped[str | None] = mapped_column(String(255))
+    reject_reason: Mapped[str | None] = mapped_column(String(255))  # wajib saat ditolak
+    from_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    from_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    to_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    to_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class UserRole(Base):
@@ -144,16 +198,38 @@ class UserRole(Base):
     limits: Mapped[str | None] = mapped_column(String(120))
 
 
+class EducationLevel(Stamped, Base):
+    """ORG-01: master jenjang. Tanpa rentang grade untuk jenjang seperti playgroup atau S1."""
+    __tablename__ = "education_levels"
+    __table_args__ = (CheckConstraint("(grade_from IS NULL AND grade_to IS NULL) OR "
+                                      "(grade_from >= 1 AND grade_to <= 12 AND grade_from <= grade_to)",
+                                      name="level_grades"),)
+    TRACKED = ("name", "status", "grade_from", "grade_to")
+    id: Mapped[uuid.UUID] = pk()
+    code: Mapped[str] = mapped_column(String(10), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
+    grade_from: Mapped[int | None]
+    grade_to: Mapped[int | None]
+    status: Mapped[str] = mapped_column(String(10), default="active")
+
+    def fits(self, grade: int | None) -> bool:
+        if self.grade_from is None:
+            return grade is None
+        return grade is not None and self.grade_from <= grade <= self.grade_to
+
+
 class SchoolClass(Stamped, Base):
     __tablename__ = "classes"
     __table_args__ = (UniqueConstraint("school_id", "name"),
                       CheckConstraint("grade BETWEEN 1 AND 12", name="class_grade"))
     id: Mapped[uuid.UUID] = pk()
     code: Mapped[str] = code_column("class_code_seq", "KLS", 4)
-    TRACKED = ("name", "grade")
+    TRACKED = ("name", "grade", "level_id")
     school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"))
     name: Mapped[str] = mapped_column(String(60))
-    grade: Mapped[int]
+    level_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("education_levels.id"), index=True)
+    grade: Mapped[int | None]
+    level: Mapped[EducationLevel] = relationship(lazy="joined")
 
 
 class Membership:
@@ -177,6 +253,22 @@ class ParentChild(Base):
     __tablename__ = "parent_children"
     parent_id: Mapped[uuid.UUID] = user_fk(primary_key=True)
     student_id: Mapped[uuid.UUID] = user_fk(primary_key=True)
+
+
+class StudentProfile(Stamped, Base):
+    """ORG-07. Semua boleh kosong. Data pribadi anak: tidak ditampilkan ke Super Admin (SYS-12)."""
+    __tablename__ = "student_profiles"
+    FIELDS = ("nisn", "gender", "birth_date", "toefl_type", "toefl_score", "toefl_date")
+    TRACKED = FIELDS
+    user_id: Mapped[uuid.UUID] = user_fk(primary_key=True)
+    nisn: Mapped[str | None] = mapped_column(String(10), unique=True)
+    gender: Mapped[str | None] = mapped_column(String(1))
+    birth_date: Mapped[date | None]
+    toefl_type: Mapped[str | None] = mapped_column(String(10))
+    toefl_score: Mapped[float | None] = mapped_column(Numeric(4, 1, asdecimal=False))
+    toefl_date: Mapped[date | None]
+    certificate: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    certificate_type: Mapped[str | None] = mapped_column(String(20))
 
 
 class Consent(Base):

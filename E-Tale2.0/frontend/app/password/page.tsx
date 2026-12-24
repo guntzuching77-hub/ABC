@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, get, post } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
-import { Alert, Field, Shell, useAction } from "../../lib/ui";
+import { Alert, Field, Logout, Shell, useAction } from "../../lib/ui";
 
 export default function Password() {
   const { t, error } = useI18n();
@@ -20,7 +20,7 @@ export default function Password() {
 
   return (
     <Shell title={t("changeMine")} sub={forced ? t("mustChange") : undefined}
-      back={forced ? undefined : { href: "/", label: t("back") }}>
+      back={forced ? undefined : { href: "/", label: t("back") }} right={forced ? undefined : <Logout />}>
       <form className="card" onSubmit={(e) => {
         e.preventDefault(); setDone(false);
         run(async () => {

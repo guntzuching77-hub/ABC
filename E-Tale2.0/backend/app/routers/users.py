@@ -1,18 +1,16 @@
 """USR-01..04, 06..08 dan SEC-03/04: akun, role, orang tua, import, pindah sekolah, persetujuan.
 Akun yang sudah dipakai tidak dihapus, hanya dinonaktifkan."""
-import io
 import secrets
 import uuid
-import zipfile
 
 from fastapi import APIRouter, Depends, Request, UploadFile
-from openpyxl import load_workbook
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session
 
 from .. import security
 from ..db import get_db
 from ..deps import audit, fail, require_csrf, revoke_sessions
+from ..excel import MAX_IMPORT_BYTES, open_book, table as sheet_table
 from ..models import (ClassStudent, ClassTeacher, Consent, Foundation, ParentChild, School, SchoolClass, User, UserRole,
                       now, touch, SCHOOL_ROLES)
 from ..rbac import ALL, Ctx, context, deny, scope, usable_foundation, usable_school
@@ -23,8 +21,8 @@ from ..users import grantable
 
 router = APIRouter(tags=["users"])
 
+FICTIONAL = "@siswa.etale.invalid"
 MANAGERS = ("super_admin", "foundation", "principal", "school_admin")
-MAX_IMPORT_BYTES, MAX_IMPORT_ROWS = 1_000_000, 500
 
 
 def masked(ctx: Ctx, user: User) -> bool:
@@ -113,7 +111,7 @@ def temporary_password() -> str:
 
 
 def contact(email: str | None, phone: str | None, role: str) -> tuple[str | None, str | None]:
-    """Kembalikan email/HP yang sudah dirapikan, atau galat. Siswa tanpa kontak diberi email fiktif."""
+    """Kembalikan email/HP yang sudah dirapikan, atau galat. Siswa tanpa email diberi email fiktif."""
     clean_email = clean_phone = None
     if email and email.strip():
         kind, value = security.normalize_identifier(email)
@@ -125,11 +123,16 @@ def contact(email: str | None, phone: str | None, role: str) -> tuple[str | None
         if kind != "phone" or not value or not value.isdigit() or not 8 <= len(value) <= 16:
             raise ValueError("bad_phone")
         clean_phone = value
+    if role == "student" and not clean_email:  # PRD 2.3: siswa tanpa email dibuatkan email fiktif
+        clean_email = f"siswa-{secrets.token_hex(5)}{FICTIONAL}"
     if not clean_email and not clean_phone:
-        if role != "student":
-            raise ValueError("contact_required")
-        clean_email = f"siswa-{secrets.token_hex(5)}@siswa.etale.invalid"
+        raise ValueError("contact_required")
     return clean_email, clean_phone
+
+
+def login_name(email: str | None, phone: str | None) -> str | None:
+    """Yang diberitahukan untuk masuk: nomor HP lebih mudah daripada email fiktif."""
+    return phone if phone and (not email or email.endswith(FICTIONAL)) else email
 
 
 def taken(db: Session, email, phone) -> bool:
@@ -205,7 +208,7 @@ def create_user(data: NewUser, request: Request, ctx: Ctx = Depends(context), db
     audit(db, request, "create_user", actor=ctx.user.id, target=user.id, school=values["school_id"],
           detail={"after": {"role": data.role, "status": "active"}})
     db.commit()
-    return {**user_json(db, ctx, user), "temporary_password": password, "login": email or phone}
+    return {**user_json(db, ctx, user), "temporary_password": password, "login": login_name(email, phone)}
 
 
 @router.patch("/users/{user_id}", dependencies=[Depends(require_csrf)])
@@ -271,7 +274,7 @@ def new_temporary_password(user_id: uuid.UUID, request: Request, ctx: Ctx = Depe
     revoke_sessions(db, user.id)
     audit(db, request, "temporary_password", actor=ctx.user.id, target=user.id, school=ctx.school_id)
     db.commit()
-    return {"temporary_password": password, "login": None if masked(ctx, user) else user.email or user.phone}
+    return {"temporary_password": password, "login": None if masked(ctx, user) else login_name(user.email, user.phone)}
 
 
 def end_classes(db: Session, user_id: uuid.UUID, school_id: uuid.UUID):
@@ -378,28 +381,6 @@ def set_consent(student_id: uuid.UUID, data: ConsentInput, request: Request, ctx
 
 
 # --- USR-06: import Excel ---
-def read_sheet(content: bytes) -> list[dict]:
-    try:
-        with zipfile.ZipFile(io.BytesIO(content)) as z:  # tolak "zip bomb"
-            if sum(i.file_size for i in z.infolist()) > 20_000_000:
-                fail(422, "file_too_big")
-        book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-        rows = book.worksheets[0].iter_rows(values_only=True)
-        header = [str(h or "").strip().lower() for h in next(rows, [])]
-        if not {"nama", "role"} <= set(header):
-            fail(422, "bad_columns")
-        result = []
-        for number, row in enumerate(rows, start=2):
-            values = {h: "" if v is None else str(v).strip() for h, v in zip(header, row)}
-            if any(values.values()):
-                result.append({"row": number, **values})
-            if len(result) > MAX_IMPORT_ROWS:
-                fail(422, "too_many_rows")
-        return result
-    except (zipfile.BadZipFile, KeyError, ValueError, OSError):
-        fail(422, "bad_file")
-
-
 @router.post("/users/import", dependencies=[Depends(require_csrf)])
 def import_users(school_id: uuid.UUID, file: UploadFile, request: Request, ctx: Ctx = Depends(context),
                  db: Session = Depends(get_db)):
@@ -409,11 +390,9 @@ def import_users(school_id: uuid.UUID, file: UploadFile, request: Request, ctx: 
         deny(db, request, ctx, "import_users", target=school_id)
     if not usable_school(db, school_id):
         fail(422, "inactive_org")
-    content = file.file.read(MAX_IMPORT_BYTES + 1)
-    if len(content) > MAX_IMPORT_BYTES:
-        fail(422, "file_too_big")
+    book = open_book(file.file.read(MAX_IMPORT_BYTES + 1))
     created, errors = [], []
-    for row in read_sheet(content):
+    for row in sheet_table(book.worksheets[0], {"nama", "role"}):
         role = row.get("role", "").lower()
         name = row.get("nama", "")
         if role not in SCHOOL_ROLES or role not in grantable(ctx, "C"):
@@ -435,7 +414,7 @@ def import_users(school_id: uuid.UUID, file: UploadFile, request: Request, ctx: 
         audit(db, request, "create_user", actor=ctx.user.id, target=user.id, school=school_id,
               detail={"after": {"role": role, "source": "import"}})
         created.append({"row": row["row"], "name": display(ctx, user), "temporary_password": password,
-                        "login": None if masked(ctx, user) else email or phone})
+                        "login": None if masked(ctx, user) else login_name(email, phone)})
     audit(db, request, "import_users", actor=ctx.user.id, school=school_id,
           detail={"after": {"created": len(created), "errors": len(errors)}})
     db.commit()
