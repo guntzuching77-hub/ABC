@@ -11,6 +11,8 @@ const csp = [
 
 export default {
   poweredByHeader: false,
+  // Unggah media lewat /api sampai 200 MB (bawaan Next.js 10 MB dan 30 detik).
+  experimental: { proxyClientMaxBodySize: "220mb", proxyTimeout: 300_000 },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${api}/:path*` }];
   },

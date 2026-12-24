@@ -120,7 +120,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 .data .actions { margin: -8px 0 0; flex-wrap: nowrap; }
 .data .linkish { min-height: 36px; padding: 0 8px; white-space: nowrap; }
 .stamp { display: flex; flex-direction: column; gap: 2px; }
-.stamp small { color: var(--soft); font-size: 12px; }
+.stamp small { color: var(--soft); font-size: 12px; overflow-wrap: break-word; }
+.stamp .badge { align-self: flex-start; }
 .pager .pages { display: flex; align-items: center; gap: 6px; }
 
 /* HP: baris tabel menjadi kartu */
@@ -134,6 +135,7 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
   .data td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 4px 0; text-align: right; }
   .data td::before { content: attr(data-label); color: var(--soft); font-size: 12px; font-weight: 700; text-align: left; flex: none; }
   .data td .stamp { min-width: 0; }
+  .data td .stamp .badge { align-self: flex-end; }
   .data .actions { margin: 0; }
 }
 
@@ -257,6 +259,7 @@ textarea:focus-visible { outline: 3px solid #cfe6ff; border-color: var(--blue); 
 .badge.submitted, .badge.open, .badge.unpaid, .badge.warning, .badge.in_progress, .badge.processing { background: #fff1bd; color: #7a5300; }
 .badge.overdue, .badge.stopped, .badge.read_only, .badge.hidden, .badge.blocked { background: #fdecec; color: #9b1c1c; }
 .badge.ready, .badge.promo { background: #e0efff; color: #07488f; }
+.data th.num { text-align: right; }
 .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .app .card.wide { max-width: 1000px; width: 100%; }
 .total { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }

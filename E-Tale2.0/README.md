@@ -1,4 +1,4 @@
-# E-TALE 2.0 – Sprint 1–5: Login, Hak Akses, User, Log, Organisasi, dan Akademik
+# E-TALE 2.0 – Sprint 1–10: Akun, Organisasi, Akademik, Tagihan, Materi, dan Assessment
 
 Backend FastAPI + PostgreSQL, frontend Next.js. Untuk **trial di laptop dengan data contoh**.
 
@@ -111,11 +111,56 @@ Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otoma
 - Pindah yayasan: pihak asal adalah yayasan sekarang, atau Admin Sekolah berakses penuh bila sekolah berdiri sendiri.
   Super Admin boleh mengajukan dan membatalkan, tetapi tidak bisa menyetujui.
 - Sekolah yang belum punya yayasan, atau yayasannya nonaktif: Super Admin memilih yayasannya langsung di Sekolah → Ubah.
-- Pengaturan sekolah baru **disimpan**; pengaruhnya menyusul bersama fitur materi, assessment, dan tagihan.
+- Pengaturan sekolah mulai berpengaruh di Sprint 6 sampai 10 (materi guru, ulangan assessment, dan biaya belajar).
 - Super Admin tidak bisa membuka profil siswa. Log mencatat isian yang berubah, bukan nilainya.
+
+## Sprint 6–10: tagihan, materi, dan assessment
+
+Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otomatis. Untuk mengisi contoh
+(harga, tagihan bulan lalu, materi, soal, assessment) memakai akun contoh, **tanpa mengganti password**:
+
+    docker compose exec api python -m scripts.demo
+
+| Yang dicoba | Cara |
+|---|---|
+| Paket, tarif, promo, rekening | `superadmin@example.test` → Paket & tarif |
+| Terbitkan tagihan | Tagihan → Terbitkan tagihan → pilih bulan → Periksa dulu. Aman diulang |
+| Pembayaran transfer | Tagihan → buka → Catat pembayaran → Uang sudah masuk |
+| Biaya belajar, komisi, pencairan | Biaya & komisi |
+| Tagihan orang tua | login orang tua → Tagihan |
+| Pembuat Materi | `pembuat@example.test` → isi profil; Super Admin menyetujui profil, lalu materinya |
+| Lisensi | `admin@example.test` → Katalog → Ajukan; `kepsek@example.test` menyetujui di tab Lisensi |
+| Berbagi materi | Admin Sekolah → Materi → Bagikan; kedua pihak menyetujui di Berbagi materi |
+| Bank soal dan assessment | `guru@example.test` → Bank soal, Assessment |
+| Mengerjakan | `siswa.a@example.test` → Assessment saya |
+
+### Aturan yang dipakai
+
+- Bulanan ditagih setelah bulannya selesai, prorata per hari aktif (hari penonaktifan ikut dihitung). Tahunan dibayar di depan;
+  perubahan akun diperhitungkan di tagihan tahun berikutnya.
+- Satu tagihan memakai satu promo, yaitu potongan terbesar. Uang dihitung dalam rupiah bulat; sisa pembulatan komisi masuk ke sistem.
+- Akun siswa dan orang tua dibayar **orang tua** (lewat biaya belajar) atau **sekolah**, dipilih di tiap langganan.
+- Terlambat 7 hari: tidak bisa menambah atau menghapus, mengubah masih bisa. 8–13 hari: hanya menu tagihan yang terbuka.
+  14 hari: tidak bisa masuk. Data tidak dihapus, dan akses kembali begitu tagihan lunas.
+- Komisi bisa dicairkan setelah siswa membayar. Super Admin mentransfer sendiri lalu menandainya.
+- Materi berbayar dari Pembuat hanya untuk sekolah yang siswanya ditagih lewat orang tua. Harga penuh bila aktif minimal satu hari.
+- Lisensi produk platform ditagih ke sekolah tiap bulan dan aksesnya berhenti bila terlambat. Kontrak hanya bisa dihentikan lebih awal oleh Super Admin.
+- Materi atau soal terbit yang diubah: materi menjadi versi baru, soal kembali menjadi draf.
+- Waktu tiap bagian assessment dihitung server. Jawaban disimpan otomatis dan tetap ada di perangkat saat internet putus;
+  rekaman masih diterima sampai 10 menit setelah waktu habis.
+- Soal rekaman suara hanya untuk siswa yang sudah mendapat persetujuan orang tua.
+- Essay dan rekaman masih "menunggu penilaian" sampai layanan penilaian dipilih (ASM-06).
+- Daftar kompetensi awal masih draf sampai disahkan ahli bahasa Inggris.
+
+### Media
+
+Gambar, audio, dan video dikompres dengan ffmpeg dalam dua kualitas, disimpan di `/data/media`, dan disalin ke `backups/media` tiap hari.
+Di server, isi `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` (kosong untuk AWS), `AWS_ACCESS_KEY_ID`, dan `AWS_SECRET_ACCESS_KEY`; bucket harus privat.
+File selalu lewat API yang memeriksa hak akses. Batas unggah 200 MB juga harus diizinkan reverse proxy.
 
 ## Tanpa Docker
 
+Perlu juga `ffmpeg` untuk unggah media.
 Perlu Python 3.13, Node 22, PostgreSQL 16 (database `etale`, user `etale`, password `etale`, boleh CREATE DATABASE untuk tes).
 
     cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt

@@ -75,6 +75,8 @@ def test_versions_stay_until_new_one_is_published(client, other):
     waiting = ok(send(client, "POST", f"{path}/approve", {"publish": False}))
     assert waiting["status"] == "approved" and not waiting["has_live"]
     assert ok(send(client, "POST", f"{path}/publish"))["status"] == "published"
+    for reader in (client, other):  # tetap ada di daftar walau tidak punya draf
+        assert [m["name"] for m in reader.get("/materials").json()["items"]] == ["Versi 1"]
     # isi dan harga baru = versi baru; yang lama tetap berlaku
     changed = ok(send(other, "PATCH", path, body(tag, "Versi 2", price=9000)))
     assert (changed["status"], changed["version"]) == ("draft", 2)

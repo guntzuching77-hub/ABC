@@ -21,11 +21,13 @@ services:
       FRONTEND_URL: http://localhost:3000
       SECRET_KEY_FILE: /data/secret_key
       OUTBOX_FILE: /data/outbox.log
+      MEDIA_DIR: /data/media
     volumes: [api-data:/data]
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db: { condition: service_healthy }
   # SEC-06: backup otomatis tiap 24 jam ke folder ./backups, disimpan 14 hari.
+  # File media tidak pernah berubah, jadi cukup disalin yang baru ke ./backups/media.
   backup:
     image: postgres:16
     environment:
@@ -33,7 +35,7 @@ services:
       PGUSER: etale
       PGPASSWORD: etale
       PGDATABASE: etale
-    volumes: ["./backups:/backups"]
+    volumes: ["./backups:/backups", "api-data:/data:ro"]
     depends_on: [api]
     restart: unless-stopped
     command:
@@ -44,6 +46,7 @@ services:
         while true; do
           f=/backups/etale-$$(date +%Y%m%d-%H%M%S).dump
           pg_dump -Fc -f $$f.tmp && mv $$f.tmp $$f && echo "backup: $$f" || echo "backup GAGAL"
+          if [ -d /data/media ]; then mkdir -p /backups/media && cp -ru /data/media/. /backups/media/ && echo "backup media" || echo "backup media GAGAL"; fi
           find /backups -name 'etale-*.dump' -mtime +14 -delete
           sleep 86400
         done

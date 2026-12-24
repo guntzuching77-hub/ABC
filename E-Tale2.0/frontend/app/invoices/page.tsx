@@ -92,7 +92,7 @@ function Detail({ row, isSuper, onChange, onClose }: { row: Invoice; isSuper: bo
         {row.status === "open" && row.paid > 0 && <span>{t("alreadyPaid")}: {money(row.paid)}</span>}
       </div>
       {row.status === "open" && (row.bank.bank_account
-        ? <p className="panel">{t("transferTo")} {row.bank.bank_name} <b className="mono">{row.bank.bank_account}</b> {t("onBehalf")} {row.bank.bank_holder}. {t("writeCode")} <b>{row.code}</b>.</p>
+        ? <p className="panel"><span>{t("transferTo")} {row.bank.bank_name} <b className="mono">{row.bank.bank_account}</b> {t("onBehalf")} {row.bank.bank_holder}. {t("writeCode")} <b>{row.code}</b></span></p>
         : <p className="muted">{t("noBankYet")}</p>)}
       {row.payments.length > 0 && <>
         <h3>{t("paymentHistory")}</h3>

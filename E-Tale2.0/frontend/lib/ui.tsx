@@ -72,13 +72,15 @@ export function Shell({ title, sub, back, right, children }: {
   );
 }
 
-/** SUB-05: peringatan langganan yang lewat jatuh tempo. */
+/** SUB-05: peringatan langganan yang lewat jatuh tempo. Selama belum ada pembatasan, hanya tampil untuk yang mengurus tagihan. */
 function BillingBanner() {
   const { t } = useI18n();
   const [billing, setBilling] = useState<Me["billing"] | null>(null);
-  useEffect(() => { get<Me>("/auth/me").then((me) => setBilling(me.billing)).catch(() => {}); }, []);
+  useEffect(() => { get<Me>("/auth/me").then((me) => {
+    if (me.billing?.level !== "warning" || me.permissions.subscription?.includes("R")) setBilling(me.billing);
+  }).catch(() => {}); }, []);
   if (!billing || billing.level === "ok") return null;
-  return <p className="alert" role="status">{t(`late_${billing.level}`)} {billing.days_late !== null && `(H+${billing.days_late})`}</p>;
+  return <p className="alert" role="status">{t(`late_${billing.level}`)} {!!billing.days_late && `(H+${billing.days_late})`}</p>;
 }
 
 /** Keluar: ada di setiap halaman aplikasi, di menu samping (layar lebar) dan di kepala halaman. */

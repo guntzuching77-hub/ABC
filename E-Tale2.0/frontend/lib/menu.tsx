@@ -74,6 +74,9 @@ export function Nav({ small, footer }: { small: boolean; footer?: React.ReactNod
   const path = usePathname();
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => { get<Me>("/auth/me").then(setMe).catch(() => {}); }, []);
+  useEffect(() => { // menu panjang: tampilkan yang sedang dibuka
+    document.querySelector(".nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [me, path]);
   const items = me && !me.must_change_password ? menuFor(me) : [];
   return (
     <nav className="nav" aria-label="Menu">

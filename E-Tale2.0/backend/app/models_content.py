@@ -107,7 +107,8 @@ class MaterialVersion(Stamped, Base):
     reject_reason: Mapped[str | None] = mapped_column(String(500))
     published_at: Mapped[datetime | None] = moment()
     archived_at: Mapped[datetime | None] = moment()
-    objective: Mapped[Objective] = relationship(lazy="joined", innerjoin=True)
+    # Tanpa innerjoin: versi juga dipakai lewat outer join, dan inner join akan membuang materi tanpa draf.
+    objective: Mapped[Objective] = relationship(lazy="joined")
 
 
 class Product(Stamped, Base):
