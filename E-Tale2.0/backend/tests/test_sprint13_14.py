@@ -10,12 +10,12 @@ from sqlalchemy.exc import DBAPIError
 from app.db import SessionLocal, engine
 from app.main import app
 from app.models import now
-from app.models_content import Answer, Attempt
-from app.models_learning import Decision, LearnerState, StudyItem
+from app.models_content import Attempt
+from app.models_learning import LearnerState
 
 from .conftest import Client
 from .content_helpers import objective, ok
-from .learning_helpers import bank, decisions, due, logged, material, notes, put_state, run, state, sub_of
+from .learning_helpers import bank, decisions, logged, material, notes, put_state, run, state, sub_of
 from .test_rbac import send, signin
 from .test_sprint10 import answers, question
 

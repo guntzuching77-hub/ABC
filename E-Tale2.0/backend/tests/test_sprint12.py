@@ -11,7 +11,6 @@ from app import config, providers, scoring
 from app.adaptive import params
 from app.db import SessionLocal
 from app.main import app
-from app.models_content import Answer
 from app.models_learning import RubricScore
 
 from .conftest import Client

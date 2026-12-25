@@ -1,7 +1,8 @@
 """AUTH-02 login, AUTH-03 sesi & logout, AUTH-04 batas percobaan, ganti password."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import clock, config, security
@@ -9,7 +10,7 @@ from ..billing import arrears
 from ..db import get_db
 from ..deps import (CSRF_COOKIE, MFA_COOKIE, SESSION_COOKIE, audit, clear_cookie, create_session, current_session,
                     fail, issue_csrf, require_csrf, revoke_sessions, set_cookie, valid_csrf)
-from ..models import School, User
+from ..models import AuditLog, School, User, now
 from ..rbac import Ctx, context, context_any, deny, permissions
 from ..schemas import ChangePassword, Login, SwitchSchool
 from ..users import clear_failures, find_by_identifier, is_locked, register_failure
@@ -42,8 +43,17 @@ def csrf(request: Request, response: Response):
     return {"csrf_token": issue_csrf(response, session_token)}
 
 
+def too_many(db: Session, request: Request) -> bool:
+    """HRD-05: tebakan password ke banyak akun dari satu alamat IP."""
+    return bool(request.client) and db.scalar(select(func.count()).select_from(AuditLog).where(
+        AuditLog.time > now() - timedelta(minutes=config.LOCK_MINUTES), AuditLog.action == "login", AuditLog.ip == request.client.host,
+        AuditLog.result.in_(("unknown_account", "bad_password")))) >= config.IP_MAX_FAILED
+
+
 @router.post("/login", dependencies=[Depends(require_csrf)])
 def login(data: Login, request: Request, response: Response, db: Session = Depends(get_db)):
+    if too_many(db, request):
+        fail(429, "too_many_attempts")
     user = find_by_identifier(db, data.identifier, lock=True)
     password_ok = security.verify_password(user.password_hash if user else security.DUMMY_HASH, data.password)
 

@@ -57,9 +57,8 @@ def test_class_task_reaches_new_member_and_can_be_cancelled(client, other, third
     signin(other, "teacher")
     task = ok(send(other, "POST", "/tasks", {"material_id": lesson, "class_id": room(other)}), 201)
     assert task["students"] == 3 and task["class"]
-    from sqlalchemy import update
     from app.db import SessionLocal
-    from app.models import ClassStudent, now
+    from app.models import ClassStudent
     with SessionLocal() as db:  # siswa baru di kelas yang sama
         from app.models import SchoolClass, User, UserRole
         import uuid

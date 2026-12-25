@@ -12,7 +12,7 @@ from .deps import fail
 from .models import SCHOOL_ROLES, AuditLog, ClassStudent, LoginSession, School, SchoolClass, User, UserRole
 from .models_billing import SKILLS, Earning, Invoice, Payment, Subscription
 from .models_content import Attempt, License, Material, MaterialVersion, Objective, Product, Subcompetency
-from .models_learning import LearnerState, LearningTask, StudyItem
+from .models_learning import LearnerState, LearningTask, StudyItem, count_materials
 
 
 @dataclass(frozen=True)
@@ -83,7 +83,7 @@ def study_counts(db: Session, column, where: list, when: Period) -> dict:
     today = clock.today()
     done = (StudyItem.status == "done") & when.holds(StudyItem.completed_at)
     late = (done & StudyItem.late) | ((StudyItem.status == "open") & (StudyItem.due_on < today) & StudyItem.due_on.between(when.first, when.last))
-    rows = db.execute(select(column, func.count().filter(done), func.count().filter(late), func.count().filter(StudyItem.status == "open"))
+    rows = db.execute(select(column, count_materials().filter(done), count_materials().filter(late), count_materials().filter(StudyItem.status == "open"))
                       .where(StudyItem.status != "cancelled", *where).group_by(column))
     return {key: {"done": d, "late": l, "open": o} for key, d, l, o in rows}
 

@@ -1,9 +1,14 @@
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 
 from . import config
 from .convert import MAX_BYTES
+from .db import get_db
+from .deps import fail
+from .models import School
 from .routers import (adaptive, assessments, attempts, auth, branding, classes, creators, dashboard, fees, invoices, learn, levels, logs,
                       materials, media, mfa, notices, organizations, plans, profiles, questions, reports, reset, rubrics,
                       settings, shares, shop, students, subscriptions, tags, teaching, transfers, users)
@@ -35,5 +40,17 @@ async def no_store(request: Request, call_next):
 
 
 @app.get("/health")
-def health():
+def health(db: Session = Depends(get_db)):
+    """Dipakai pemantauan: gagal bila database tidak bisa dihubungi."""
+    db.execute(text("SELECT 1"))
+    return {"ok": True}
+
+
+@app.get("/tls/allowed")
+def tls_allowed(domain: str, db: Session = Depends(get_db)):
+    """REL-01: Caddy bertanya sebelum membuat sertifikat HTTPS untuk subdomain sekolah."""
+    name, _, base = domain.lower().partition(".")
+    if domain.lower() != config.BASE_DOMAIN and not (
+            config.BASE_DOMAIN and base == config.BASE_DOMAIN and db.scalar(select(School.id).where(School.subdomain == name))):
+        fail(404, "no_school")
     return {"ok": True}

@@ -6,11 +6,11 @@ from sqlalchemy import select, update
 
 from app.db import SessionLocal
 from app.models import AuditLog, now
-from app.models_content import Answer, Attempt, Material, MaterialVersion, Objective, Question, Subcompetency
+from app.models_content import Answer, Objective, Question
 from app.models_learning import Decision, LearnerState, Notification, StudyItem
 
-from .content_helpers import objective, ok, published
-from .test_rbac import send, signin
+from .content_helpers import ok, published
+from .test_rbac import send
 from .test_sprint10 import DATA, right
 
 

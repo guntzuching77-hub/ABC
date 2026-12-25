@@ -1,6 +1,6 @@
-# E-TALE 2.0 – Sprint 1–10: Akun, Organisasi, Akademik, Tagihan, Materi, dan Assessment
+# E-TALE 2.0 – Sprint 1–18: Akun, Organisasi, Tagihan, Materi, Assessment, Mesin Adaptif, dan Laporan
 
-Backend FastAPI + PostgreSQL, frontend Next.js. Untuk **trial di laptop dengan data contoh**.
+Backend FastAPI + PostgreSQL, frontend Next.js. Petunjuk di bawah untuk **trial di laptop dengan data contoh**; untuk server, lihat [docs/SERVER.md](docs/SERVER.md).
 
 ## Menjalankan (perlu Docker Desktop)
 
@@ -69,7 +69,7 @@ Penugasan guru–siswa dari Sprint 2 dipindahkan otomatis ke kelas bernama "Kela
 
 - Menu Log aktivitas. Log tidak bisa diubah atau dihapus (dijaga database).
 - Super Admin melihat nama samaran, tanpa email dan HP.
-- Persetujuan orang tua dicatat (status dan waktu), **belum membatasi fitur apa pun**.
+- Persetujuan orang tua dicatat (status, waktu, dan versi teksnya). Tanpa persetujuan, soal rekaman dan penilaian otomatis tidak dipakai.
 - Pemeriksaan dependency: `pip-audit -r backend/requirements.txt` dan `npm audit` di folder `frontend`.
 
 ### Backup dan restore
@@ -149,7 +149,7 @@ Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otoma
 - Waktu tiap bagian assessment dihitung server. Jawaban disimpan otomatis dan tetap ada di perangkat saat internet putus;
   rekaman masih diterima sampai 10 menit setelah waktu habis.
 - Soal rekaman suara hanya untuk siswa yang sudah mendapat persetujuan orang tua.
-- Essay dan rekaman masih "menunggu penilaian" sampai layanan penilaian dipilih (ASM-06).
+- Essay dan rekaman menunggu nilai guru di menu Penilaian.
 - Daftar kompetensi awal masih draf sampai disahkan ahli bahasa Inggris.
 
 ### Media
@@ -157,6 +157,31 @@ Setelah memperbarui kode: `docker compose up --build`. Database diperbarui otoma
 Gambar, audio, dan video dikompres dengan ffmpeg dalam dua kualitas, disimpan di `/data/media`, dan disalin ke `backups/media` tiap hari.
 Di server, isi `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` (kosong untuk AWS), `AWS_ACCESS_KEY_ID`, dan `AWS_SECRET_ACCESS_KEY`; bucket harus privat.
 File selalu lewat API yang memeriksa hak akses. Batas unggah 200 MB juga harus diizinkan reverse proxy.
+
+## Sprint 11–17: belajar, rubric, mesin adaptif, notifikasi, dan laporan
+
+Setelah memperbarui kode: `docker compose up --build`. Contoh tambahan (setelah `scripts.demo`, tanpa mengganti password):
+
+    docker compose exec api python -m scripts.demo_learning
+
+| Yang dicoba | Cara |
+|---|---|
+| Tujuan belajar, tes awal, latihan | `siswa.a@example.test` → Belajar |
+| Peta belajar dan pencapaian | siswa → Peta belajar |
+| Pantau siswa, rekomendasi, alasan keputusan mesin | `guru@example.test` → Pantauan siswa → ikon grafik |
+| Beri materi, kirim pesan | guru → Tugas materi, Pesan |
+| Nilai essay dan rekaman dengan rubric | guru → Penilaian |
+| Laporan, Excel, PDF | Laporan (isi mengikuti role) |
+| Parameter, rubric, prasyarat, uji kesepakatan | `superadmin@example.test` → Mesin adaptif |
+| Perkembangan anak dan izin | login orang tua → Anak saya |
+| Pemberitahuan | ikon lonceng |
+| Panduan tiap role, ID dan EN | Panduan |
+
+- Angka mesin adaptif versi 1 berasal dari PRD 7.10. Yang tidak ada di PRD ditandai * dan perlu ditentukan ahli. Setiap perubahan menjadi versi baru;
+  assessment yang sedang berjalan memakai versi lamanya.
+- Nilai otomatis hanya usulan sampai guru mengesahkan, tidak dipakai di bawah kelas 7, dan hanya untuk siswa yang orang tuanya menyetujui teks izin terbaru.
+- Layanan `jobs` mengirim pengingat, email, dan WhatsApp, menilai otomatis, serta mengarsipkan log dan siswa keluar yang lebih tua dari 5 tahun.
+- Di laptop, email dan WhatsApp tidak terkirim; isinya ada di `docker compose exec api cat /data/outbox.log`.
 
 ## Tanpa Docker
 
@@ -178,16 +203,12 @@ Perlu Python 3.13, Node 22, PostgreSQL 16 (database `etale`, user `etale`, passw
 - API: `GET /auth/csrf`, `GET /auth/mfa/status`, `GET /students`.
 - Halaman ganti password (`/password`).
 
-## Sebelum dipasang di server (belum dikerjakan)
+## Yang masih perlu orang
 
-- `APP_ENV=production`, `COOKIE_SECURE=true` di belakang HTTPS, `SECRET_KEY` acak, password database kuat, SMTP asli.
-- IP di `audit_logs` saat ini adalah IP penerus (Next.js), bukan IP pengguna; atur reverse proxy.
-- Belum ada batas percobaan per IP (hanya per akun dan per kode).
+- Server, domain, dan akun email produksi. Berkas dan langkahnya ada di [docs/SERVER.md](docs/SERVER.md).
+- UAT oleh sekolah dan pengesahan kalibrasi oleh ahli bahasa Inggris: [docs/UAT.md](docs/UAT.md).
+- Uji penetrasi oleh pihak independen. CSP masih mengizinkan skrip inline (kebutuhan Next.js).
 - Pendaftaran authenticator pertama Super Admin hanya dilindungi password: daftarkan segera setelah akun dibuat.
-- HTTPS belum aktif: header HSTS sudah dikirim, tetapi sertifikat dan reverse proxy perlu server.
-- CSP masih mengizinkan skrip inline (kebutuhan Next.js).
-- Belum ada uji penetrasi independen.
-- Masa simpan log 5 tahun belum diotomatisasi (tidak ada yang dihapus).
 
 ## Data sekolah
 

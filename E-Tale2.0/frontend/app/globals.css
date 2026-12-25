@@ -365,3 +365,6 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .data .stamp strong { min-width: 120px; }
 @media (max-width: 759px) { .data .stamp strong { min-width: 0; } }
 .notice small { font-weight: 600; }
+.steplist { margin: 0; padding-left: 22px; line-height: 1.65; }
+.steplist li { margin-bottom: 6px; }
+@media print { .side, .edge, .nav, .app header, .noprint, .tabs { display: none !important; } .app .card { box-shadow: none; break-inside: avoid; } }

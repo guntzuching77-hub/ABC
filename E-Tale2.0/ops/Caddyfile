@@ -1,0 +1,40 @@
+# HTTPS otomatis (Let's Encrypt), termasuk subdomain sekolah yang terdaftar.
+{
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://api:8000/tls/allowed
+	}
+}
+
+(etale) {
+	encode zstd gzip
+	request_body {
+		max_size 220MB
+	}
+	# Pemeriksaan sertifikat hanya untuk Caddy sendiri.
+	handle /api/tls/* {
+		respond 404
+	}
+	handle_path /api/* {
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		reverse_proxy api:8000 {
+			transport http {
+				response_header_timeout 300s
+			}
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+{$DOMAIN} {
+	import etale
+}
+
+*.{$DOMAIN} {
+	tls {
+		on_demand
+	}
+	import etale
+}

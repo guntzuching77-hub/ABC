@@ -15,7 +15,7 @@ from ..deps import audit, fail, require_csrf
 from ..models import ClassStudent, User, now
 from ..models_billing import SKILLS
 from ..models_content import Attempt, Material, MaterialVersion, Objective, Subcompetency
-from ..models_learning import Decision, LearnerProfile, LearnerState, LearningTask, StudyItem
+from ..models_learning import Decision, LearnerProfile, LearnerState, LearningTask, StudyItem, count_materials
 from ..parameters import current
 from ..rbac import Ctx, context, deny
 from ..schemas_learning import Goals, NewDate
@@ -63,7 +63,9 @@ def items_json(db: Session, student_id: uuid.UUID, school_id: uuid.UUID, limit: 
                       .order_by((StudyItem.status == "done"), StudyItem.completed_at.desc(), StudyItem.due_on, StudyItem.id).limit(limit)).all()
     teachers = org_names(db, User, [t.teacher_id for *_, t in rows if t])
     usable = student_materials(db, student_id, school_id)
-    return [item_json(row, version, sub, task, teachers, usable) for row, version, sub, task in rows]
+    given = {(row.material_id, row.status) for row, _, _, task in rows if task}  # sudah ada di tugas guru: jangan tampil dua kali
+    return [item_json(row, version, sub, task, teachers, usable) for row, version, sub, task in rows
+            if task or (row.material_id, row.status) not in given]
 
 
 @router.get("/my/learning")
@@ -261,8 +263,8 @@ def progress_json(db: Session, student_id: uuid.UUID) -> dict:
     rows = list(db.scalars(select(Attempt).where(Attempt.student_id == student_id, Attempt.status == "submitted", Attempt.mode != "practice")
                            .order_by(Attempt.submitted_at.desc()).limit(100)))
     from .attempts import title
-    study = dict(db.execute(select(StudyItem.status, func.count()).where(StudyItem.student_id == student_id).group_by(StudyItem.status)).all())
-    late = db.scalar(select(func.count()).select_from(StudyItem).where(StudyItem.student_id == student_id, StudyItem.status != "cancelled", (
+    study = dict(db.execute(select(StudyItem.status, count_materials()).where(StudyItem.student_id == student_id).group_by(StudyItem.status)).all())
+    late = db.scalar(select(count_materials()).where(StudyItem.student_id == student_id, StudyItem.status != "cancelled", (
         StudyItem.late | ((StudyItem.status == "open") & (StudyItem.due_on < clock.today())))))
     practices = db.scalar(select(func.count()).select_from(Attempt).where(Attempt.student_id == student_id, Attempt.mode == "practice",
                                                                          Attempt.status == "submitted"))

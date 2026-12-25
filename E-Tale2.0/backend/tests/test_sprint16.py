@@ -9,7 +9,7 @@ from app.main import app
 
 from .conftest import Client
 from .content_helpers import objective, ok
-from .learning_helpers import bank, logged, material, run, sub_of
+from .learning_helpers import bank, logged, material
 from .test_rbac import ids, send, signin
 from .test_sprint10 import answers, assessment, begin, put, right, section
 from .test_sprint6 import backdate, plan, subscribe

@@ -13,7 +13,7 @@ from ..deps import audit, fail, require_csrf
 from ..models import ClassStudent, ClassTeacher, LoginSession, SchoolClass, User, now
 from ..models_billing import SKILLS
 from ..models_content import Attempt, Material, MaterialVersion, Objective
-from ..models_learning import LearnerState, LearningTask, Message, RubricScore, StudyItem
+from ..models_learning import LearnerState, LearningTask, Message, RubricScore, StudyItem, count_materials
 from ..notify import notify
 from ..parameters import current
 from ..rbac import Ctx, assigned_students, context, deny
@@ -193,8 +193,8 @@ def learners(db: Session, ids: set[uuid.UUID]) -> list[dict]:
     """Ringkasan per siswa: nilai per skill, materi, dan kapan terakhir aktif."""
     today = clock.today()
     study = {i: (o, d, late) for i, o, d, late in db.execute(
-        select(StudyItem.student_id, func.count().filter(StudyItem.status == "open"), func.count().filter(StudyItem.status == "done"),
-               func.count().filter((StudyItem.status == "open") & (StudyItem.due_on < today)))
+        select(StudyItem.student_id, count_materials().filter(StudyItem.status == "open"), count_materials().filter(StudyItem.status == "done"),
+               count_materials().filter((StudyItem.status == "open") & (StudyItem.due_on < today)))
         .where(StudyItem.student_id.in_(ids)).group_by(StudyItem.student_id))}
     mastered = dict(db.execute(select(LearnerState.student_id, func.count()).where(
         LearnerState.student_id.in_(ids), LearnerState.state == "MASTERED").group_by(LearnerState.student_id)).all())

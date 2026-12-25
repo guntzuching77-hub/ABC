@@ -15,7 +15,6 @@ from .conftest import Client
 from .content_helpers import objective, ok
 from .learning_helpers import due, logged, material, notes, put_state, state, sub_of
 from .test_rbac import send, signin
-from .test_sprint10 import consent
 
 
 @pytest.fixture

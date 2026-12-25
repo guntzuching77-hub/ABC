@@ -159,7 +159,8 @@ def test_duplicate_code(client):
 
 
 PUBLIC = {"/branding/{subdomain}", "/branding/{subdomain}/logo",  # identitas di halaman masuk
-          "/health", "/auth/csrf", "/auth/login", "/auth/reset/otp", "/auth/reset/request", "/auth/reset/confirm"}
+          "/health", "/tls/allowed",  # Caddy; ditutup dari luar
+          "/auth/csrf", "/auth/login", "/auth/reset/otp", "/auth/reset/request", "/auth/reset/confirm"}
 
 
 def test_every_other_endpoint_requires_login(client):

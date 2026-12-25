@@ -37,6 +37,7 @@ const PATHS = {
   reviews: "M12 3l2.700 5.600 6.300.900-4.500 4.300 1 6.200-5.500-2.900L6.500 20l1-6.200L3 9.500l6.300-.900z",
   reports: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   engine: "M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.500h.010",
   password: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   logout: "M15 4h4v16h-4M10 16l4-4-4-4M14 12H4",
 };
@@ -53,7 +54,7 @@ const GROUP: Partial<Record<Name | "home", Key>> = {
   foundations: "g_org", schools: "g_org", levels: "g_org", transfers: "g_org", users: "g_people", classes: "g_people",
   "my-learning": "g_learn", "learning-map": "g_learn", children: "g_learn", teaching: "g_learn", tasks: "g_learn", reviews: "g_learn", messages: "g_learn", reports: "g_learn", engine: "g_learn",
   tests: "g_learn", library: "g_learn", materials: "g_learn", questions: "g_learn", assessments: "g_learn", tags: "g_learn", shares: "g_learn",
-  creators: "g_money", catalog: "g_money", plans: "g_money", subscriptions: "g_money", invoices: "g_money", fees: "g_money", logs: "g_system",
+  creators: "g_money", catalog: "g_money", plans: "g_money", subscriptions: "g_money", invoices: "g_money", fees: "g_money", logs: "g_system", help: "g_system",
 };
 
 /** Menu yang boleh dilihat pengguna ini, mengikuti hak aksesnya. */
@@ -75,7 +76,7 @@ export function menuFor(me: Me): Item[] {
     ["creators", is("super_admin", "material_creator")],
     ["catalog", is("super_admin", "material_creator", "foundation", "school_admin", "principal")],
     ["plans", is("super_admin")], ["subscriptions", read("subscription")],
-    ["invoices", read("subscription") || is("parent")], ["fees", read("commission")], ["logs", read("activity_log")],
+    ["invoices", read("subscription") || is("parent")], ["fees", read("commission")], ["logs", read("activity_log")], ["help", true],
   ];
   return all.filter(([, ok]) => ok).map(([key]) => ({ key, href: `/${key}` }));
 }

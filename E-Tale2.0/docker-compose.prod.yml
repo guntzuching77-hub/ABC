@@ -1,0 +1,77 @@
+# REL-01: server produksi. Jalankan lewat ops/deploy.sh, bukan langsung.
+# Hanya Caddy yang terbuka ke internet. Isi rahasia ada di .env.production (contohnya: ops/env.production.example).
+name: etale
+x-log: &log
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+  restart: unless-stopped
+x-api: &api
+  <<: *log
+  image: etale-api:${VERSION:?jalankan lewat ops/deploy.sh}
+  env_file: .env.production
+  environment: &api-env
+    APP_ENV: production
+    DATABASE_URL: postgresql+psycopg://etale:${POSTGRES_PASSWORD:?}@db:5432/etale
+    COOKIE_SECURE: "true"
+    BASE_DOMAIN: ${DOMAIN:?}
+    FRONTEND_URL: https://${DOMAIN:?}
+    MEDIA_DIR: /data/media
+    FORWARDED_ALLOW_IPS: "*"  # hanya Caddy dan web yang bisa menjangkau layanan ini
+  volumes: [api-data:/data]
+  init: true
+services:
+  db:
+    <<: *log
+    image: postgres:16
+    environment: { POSTGRES_USER: etale, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}", POSTGRES_DB: etale }
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U etale"], interval: 5s, retries: 20 }
+  migrate:
+    # Satu kali tiap pemasangan. API baru berjalan setelah ini berhasil.
+    <<: *api
+    build: ./backend
+    command: alembic upgrade head
+    restart: "no"
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    <<: *api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --workers ${API_WORKERS:-2}
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      start_period: 40s
+  jobs:
+    <<: *api
+    command: python -m app.jobs
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/etale-jobs-beat -mmin -10)\""]
+      interval: 60s
+      start_period: 120s
+  web:
+    <<: *log
+    image: etale-web:${VERSION:?}
+    build: { context: ./frontend, args: { NEXT_PUBLIC_BASE_DOMAIN: "${DOMAIN:?}" } }
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      start_period: 20s
+  caddy:
+    <<: *log
+    image: caddy:2
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment: { DOMAIN: "${DOMAIN:?}", ACME_EMAIL: "${ACME_EMAIL:?}" }
+    volumes: ["./ops/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data"]
+    depends_on: [web, api]
+  backup:
+    <<: *log
+    image: postgres:16
+    environment: { PGHOST: db, PGUSER: etale, PGPASSWORD: "${POSTGRES_PASSWORD:?}", PGDATABASE: etale, BACKUP_KEEP_DAYS: "${BACKUP_KEEP_DAYS:-30}" }
+    volumes: ["${BACKUP_DIR:-./backups}:/backups", "api-data:/data:ro", "./ops/backup.sh:/backup.sh:ro"]
+    command: bash /backup.sh
+    depends_on: { db: { condition: service_healthy } }
+volumes:
+  db-data:
+  api-data:
+  caddy-data:

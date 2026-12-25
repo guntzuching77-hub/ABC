@@ -28,6 +28,7 @@ SECRET_KEY = _secret_key()
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() != "false"
 # Lewati verifikasi 2 langkah, hanya berlaku saat trial di laptop (APP_ENV=local).
 MFA_SKIP = APP_ENV == "local" and os.getenv("SKIP_MFA", "").lower() == "true"
+BASE_DOMAIN = os.getenv("BASE_DOMAIN", "").lower()  # misalnya etale.id; subdomain sekolah ada di depannya
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
 # Angka keamanan yang disetujui 23 Desember 2026
@@ -35,6 +36,7 @@ PASSWORD_MIN = 8
 PASSWORD_MAX = 128
 MAX_FAILED = 5
 LOCK_MINUTES = 15
+IP_MAX_FAILED = 100  # satu sekolah bisa memakai satu alamat IP, jadi batasnya longgar
 SESSION_IDLE_MINUTES = 30
 SESSION_MAX_HOURS = 12
 CODE_DIGITS = 6

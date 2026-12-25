@@ -3,6 +3,7 @@ export const learnWords = {
   // Menu dan judul halaman
   "my-learning": ["Belajar", "Learning"], myLearningSub: ["Materi, latihan, dan assessment untukmu.", "Materials, practice and assessments for you."],
   "learning-map": ["Peta belajar", "Learning map"], mapSub: ["Kemampuanmu di setiap bagian bahasa Inggris.", "Your ability in every part of English."],
+  help: ["Panduan", "Guide"], helpSub: ["Cara memakai E-TALE sesuai peranmu.", "How to use E-TALE in your role."], print: ["Cetak", "Print"],
   messages: ["Pesan", "Messages"], messagesSub: ["Pesan guru ke siswa.", "Messages from teachers to students."],
   notifications: ["Pemberitahuan", "Notifications"], notificationsSub: ["Tugas, tenggat, dan hasil belajar.", "Tasks, deadlines and learning results."],
   teaching: ["Pantauan siswa", "Student monitoring"], teachingSub: ["Perkembangan kelas dan tiap siswa.", "Progress per class and per student."],
@@ -107,6 +108,7 @@ export const learnWords = {
   v_not_enough: ["Contoh belum cukup", "Not enough samples"], v_pass: ["Memenuhi batas", "Within the limit"], v_fail: ["Belum memenuhi batas", "Outside the limit"],
 
   // Galat
+  e_too_many_attempts: ["Terlalu banyak percobaan masuk dari jaringan ini. Coba lagi 15 menit lagi.", "Too many sign-in attempts from this network. Try again in 15 minutes."],
   e_already_placed: ["Tes awal untuk skill ini sudah selesai.", "The placement test for this skill is already done."], e_already_rescheduled: ["Jadwal ini sudah pernah diganti. Tetap bisa dikerjakan, tetapi dicatat terlambat.", "This has already been rescheduled. You can still do it, but it will be recorded as late."],
   e_bad_config: ["Angkanya belum masuk akal. Periksa batas dan jumlah bobot.", "The values do not make sense. Check the limits and weight totals."], e_bad_due_date: ["Tanggal itu tidak bisa dipakai. Pilih mulai hari ini dan tidak terlalu jauh.", "That date cannot be used. Choose from today and not too far ahead."], e_bad_effective_date: ["Tanggal mulai tidak boleh sudah lewat.", "The start date cannot be in the past."], e_bad_period: ["Periode tidak dikenali.", "Unknown period."],
   e_bank_not_ready: ["Soal untuk bagian ini belum cukup. Beri tahu gurumu.", "There are not enough questions for this yet. Tell your teacher."], e_finish_other_first: ["Masih ada sesi lain yang belum selesai untuk skill ini.", "Another session for this skill is not finished yet."], e_locked: ["Selesaikan prasyaratnya dulu.", "Complete the prerequisite first."], e_no_hint: ["Tidak ada petunjuk untuk soal ini.", "There is no hint for this question."],

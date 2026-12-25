@@ -2,7 +2,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, text, tuple_
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -105,6 +105,11 @@ class LearningTask(Stamped, Base):
     note: Mapped[str | None] = mapped_column(String(500))
     due_on: Mapped[date]
     status: Mapped[str] = mapped_column(String(10), default="active")
+
+
+# Materi yang sama bisa diberi guru dan juga dipilih mesin; di laporan dihitung satu kali per siswa.
+def count_materials():
+    return func.count(tuple_(StudyItem.student_id, StudyItem.material_id).distinct())
 
 
 class StudyItem(Base):

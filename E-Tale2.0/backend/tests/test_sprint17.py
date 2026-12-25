@@ -11,12 +11,12 @@ from sqlalchemy.exc import DBAPIError
 
 from app import archive, clock
 from app.db import SessionLocal, engine
-from app.models import AuditLog, ClassStudent, User, now
+from app.models import AuditLog, User, now
 from app.models_learning import LogArchive, StudentExit
 from app.storage import storage
 
 from .learning_helpers import logged
-from .test_rbac import ids, send, signin
+from .test_rbac import ids, signin
 
 
 def lines(key, tmp_path):
