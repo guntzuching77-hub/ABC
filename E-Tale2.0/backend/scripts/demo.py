@@ -15,7 +15,7 @@ from sqlalchemy import or_, select, update
 from app import clock, config, deps, security
 from app.db import SessionLocal
 from app.main import app
-from app.models import Foundation, LoginSession, School, SchoolClass, User, now
+from app.models import ClassTeacher, Foundation, LoginSession, School, SchoolClass, User, now
 from app.models_billing import LicenseSpan, Plan, Subscription
 
 
@@ -165,14 +165,22 @@ def questions(admin: Actor, goals: dict[str, str]):
         admin.call("POST", f"/questions/{row['id']}/submit")
 
 
+def classroom() -> SchoolClass | None:
+    """Kelas yang diajar guru contoh di Sekolah Contoh, apa pun nama kelasnya."""
+    with SessionLocal() as db:
+        return db.scalar(select(SchoolClass).join(School, School.id == SchoolClass.school_id).join(ClassTeacher, ClassTeacher.class_id == SchoolClass.id)
+                         .join(User, User.id == ClassTeacher.user_id)
+                         .where(School.code == "CONTOH", User.email == "guru@example.test", ClassTeacher.ended_at.is_(None))
+                         .order_by(SchoolClass.name).limit(1))
+
+
 def assessment(teacher: Actor, school):
     teacher.call("POST", "/auth/switch-school", {"school_id": str(school)})
-    with SessionLocal() as db:
-        room = db.scalar(select(SchoolClass.id).where(SchoolClass.school_id == school, SchoolClass.name == "CONTOH 7A"))
-    if not room or str(room) not in [c["id"] for c in teacher.get("/classes").json()]:
+    room = classroom()
+    if not room:
         return print("Kelas contoh tidak ditemukan, jadi assessment contoh dilewati.")
     level = {"min_difficulty": 1, "max_difficulty": 5}
-    row = teacher.call("POST", "/assessments", {"title": "Latihan Unit 1", "note": "Kerjakan dengan tenang.", "class_ids": [str(room)], "sections": [
+    row = teacher.call("POST", "/assessments", {"title": "Latihan Unit 1", "note": "Kerjakan dengan tenang.", "class_ids": [str(room.id)], "sections": [
         {"skill": "reading", "minutes": 10, "count": 3, **level}, {"skill": "grammar", "minutes": 10, "count": 3, **level},
         {"skill": "writing", "minutes": 15, "count": 1, **level}]})
     teacher.call("POST", f"/assessments/{row['id']}/status", {"status": "open"})

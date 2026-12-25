@@ -12,7 +12,7 @@ from app.models import ClassStudent, SchoolClass, User
 from app.models_content import Answer, Assessment, Attempt, Question
 from app.models_learning import LearningTask
 
-from .demo import Actor, objectives
+from .demo import Actor, assessment, classroom, objectives
 
 
 def mc(prompt: str, right: str, *others: str) -> tuple:
@@ -136,23 +136,29 @@ def exam(student: Actor, assessment_id: uuid.UUID, essay: str, skip: int):
         student.call("POST", f"{path}/sections/{n}/finish")
 
 
-def activity(room: SchoolClass):
-    """Hasil belajar tiap siswa contoh. Yang sudah punya hasil dilewati."""
+def open_test(room: SchoolClass) -> uuid.UUID | None:
     with SessionLocal() as db:
-        test = db.scalar(select(Assessment.id).where(Assessment.title == "Latihan Unit 1", Assessment.school_id == room.school_id,
+        return db.scalar(select(Assessment.id).where(Assessment.title == "Latihan Unit 1", Assessment.school_id == room.school_id,
                                                      Assessment.status == "open").limit(1))
+
+
+def activity(teacher: Actor, room: SchoolClass):
+    """Hasil belajar tiap siswa contoh. Yang sudah punya hasil dilewati."""
+    if not open_test(room):
+        assessment(teacher, room.school_id)
+    test = open_test(room)
     people = [("siswa.a@example.test", 4), ("siswa.c@example.test", 3)] + [(email, skip) for _, email, skip in EXTRA]
     for n, (email, skip) in enumerate(people):
         student = Actor(email)
         try:
             with SessionLocal() as db:
-                done = set(db.execute(select(Attempt.mode, Attempt.assessment_id).where(Attempt.student_id == student.user_id)).all())
+                done = {tuple(r) for r in db.execute(select(Attempt.mode, Attempt.assessment_id).where(Attempt.student_id == student.user_id))}
             modes = {mode for mode, _ in done}
             if "placement" not in modes:
                 study(student, "placement", "reading", skip)
             if "practice" not in modes:
                 study(student, "practice", "reading", skip)
-            if test and (n == 0 or n % 2) and "class" not in modes:  # sebagian belum mengerjakan
+            if test and (n == 0 or n % 2) and ("class", test) not in done:  # sebagian belum mengerjakan
                 exam(student, test, ESSAYS[n // 2 % len(ESSAYS)], skip)
         finally:
             student.logout()
@@ -163,9 +169,9 @@ def demo():
         teacher_id = db.scalar(select(User.id).where(User.email == "guru@example.test"))
         if db.scalar(select(LearningTask.id).where(LearningTask.teacher_id == teacher_id)):
             return print("Isi contoh belajar sudah ada.")
-        room = db.scalar(select(SchoolClass).where(SchoolClass.name == "CONTOH 7A"))
+    room = classroom()
     if not room:
-        sys.exit("Kelas contoh belum ada. Jalankan scripts.demo dulu.")
+        sys.exit("Guru contoh belum mengajar kelas di Sekolah Contoh. Jalankan scripts.seed dulu.")
     admin, office = Actor("superadmin@example.test"), Actor("admin@example.test")
     teacher, student = Actor("guru@example.test"), Actor("siswa.a@example.test")
     try:
@@ -177,7 +183,7 @@ def demo():
         book = next((m for m in shelf if m["source"] == "standard"), shelf[0])
         student.call("PUT", "/my/goals", {"goals": ["school", "fun"], "focus": ["reading", "speaking"], "confidence": {"reading": 3, "speaking": 2}})
         classmates(office, room)
-        activity(room)
+        activity(teacher, room)
         teacher.call("POST", "/tasks", {"material_id": book["id"], "class_id": str(room.id), "note": "Baca sebelum pertemuan berikutnya."})
         teacher.call("POST", "/messages", {"class_id": str(room.id), "body": "Halo semua. Tugas membaca sudah saya kirim, selamat belajar."})
     finally:
