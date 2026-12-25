@@ -1,14 +1,15 @@
-"""Isi CONTOH untuk Sprint 11 sampai 17: bank soal tes awal, tugas materi, hasil belajar, dan pesan.
+"""Isi CONTOH untuk Sprint 11 sampai 17: bank soal tes awal, siswa tambahan, hasil belajar, essay, tugas materi, dan pesan.
 
 Jalankan setelah scripts.demo: python -m scripts.demo_learning. Tidak mengganti password dan aman dijalankan berulang."""
 import sys
+import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app import config
 from app.db import SessionLocal
-from app.models import SchoolClass, User
-from app.models_content import Question
+from app.models import ClassStudent, SchoolClass, User
+from app.models_content import Answer, Assessment, Attempt, Question
 from app.models_learning import LearningTask
 
 from .demo import Actor, objectives
@@ -62,6 +63,15 @@ READING = [
 ]
 
 
+# Nama karangan; setiap SKIP soal ke-SKIP dikosongkan, jadi hasil tiap siswa berbeda.
+EXTRA = [("Alya Contoh", "siswa.1@example.test", 9), ("Bagas Contoh", "siswa.2@example.test", 5), ("Citra Contoh", "siswa.3@example.test", 4),
+         ("Dimas Contoh", "siswa.4@example.test", 3), ("Eka Contoh", "siswa.5@example.test", 2), ("Farah Contoh", "siswa.6@example.test", 6)]
+ESSAYS = ["I wake up at six. I take a shower and eat breakfast with my mother. Then I go to school by bus. I like the morning because it is quiet.",
+          "Every morning I get up at five. First I help my father. After that I wash my face and I eat rice. I go to school at half past six.",
+          "I am wake up at 7. I eating bread. Then I go school with my friend. We is happy.",
+          "Yesterday I wake up late so I run to school. My teacher was angry. Today I wake up early and I have time to read a book."]
+
+
 def bank(admin: Actor, goals: dict[str, str]):
     with SessionLocal() as db:
         known = set(db.scalars(select(Question.prompt)))
@@ -73,19 +83,79 @@ def bank(admin: Actor, goals: dict[str, str]):
                 admin.call("POST", f"/questions/{row['id']}/submit")
 
 
-def study(student: Actor, mode: str, skill: str):
-    """Kerjakan satu sesi; sebagian jawaban sengaja salah supaya hasilnya wajar."""
+def classmates(office: Actor, room: SchoolClass):
+    """Siswa tambahan di kelas contoh. Password acaknya tidak dicatat; admin bisa membuat password sementara."""
+    for name, email, _ in EXTRA:
+        with SessionLocal() as db:
+            user_id = db.scalar(select(User.id).where(User.email == email))
+        if not user_id:
+            office.call("POST", "/users", {"name": name, "role": "student", "email": email, "school_id": str(room.school_id)})
+            with SessionLocal() as db:
+                user_id = db.scalar(update(User).where(User.email == email).values(must_change_password=False).returning(User.id))
+                db.commit()
+        with SessionLocal() as db:
+            placed = db.scalar(select(ClassStudent.id).where(ClassStudent.user_id == user_id, ClassStudent.ended_at.is_(None)))
+        if not placed:
+            office.call("POST", f"/classes/{room.id}/members", {"user_id": str(user_id), "kind": "student"})
+
+
+def study(student: Actor, mode: str, skill: str, skip: int = 4):
+    """Kerjakan satu sesi; tiap soal ke-`skip` dikosongkan supaya hasilnya wajar."""
     answers = {prompt: (kind, data) for kind, prompt, data in GRAMMAR + READING}
     view = student.call("POST", "/adaptive", {"mode": mode, "skill": skill})
     n = 0
     while view["status"] == "in_progress":
         q, response = view["question"], None
         kind, data = answers.get(q["prompt"], (q["kind"], None))
-        if data and n % 4 != 3:
+        if data and n % skip != skip - 1:
             response = {"multiple_choice": lambda: {"choice": q["options"].index(data["options"][data["correct"]])},
                         "true_false": lambda: {"value": data["correct"]}, "fill": lambda: {"values": [data["blanks"][0][0]]}}[kind]()
         view = student.call("POST", f"/adaptive/{view['id']}/answer", {"position": q["position"], "response": response})
         n += 1
+
+
+def exam(student: Actor, assessment_id: uuid.UUID, essay: str, skip: int):
+    """Kerjakan assessment kelas sampai terkirim; essay menunggu nilai guru."""
+    view = student.call("POST", f"/assessments/{assessment_id}/attempts")
+    path = f"/attempts/{view['id']}"
+    with SessionLocal() as db:
+        rows = db.execute(select(Answer.position, Answer.section, Answer.snapshot).where(Answer.attempt_id == uuid.UUID(view["id"]))
+                          .order_by(Answer.position)).all()
+    for n in range(len(view["sections"])):
+        student.call("POST", f"{path}/sections/{n}/start")
+        for place, section, snap in rows:
+            data, order = snap["data"], snap.get("order")
+            if section != n or (snap["kind"] != "essay" and place % skip == skip - 1):
+                continue
+            make = {"multiple_choice": lambda: {"choice": order.index(data["correct"])}, "true_false": lambda: {"value": data["correct"]},
+                    "fill": lambda: {"values": [b[0] for b in data["blanks"]]}, "essay": lambda: {"text": essay},
+                    "match": lambda: {"pairs": [order.index(i) for i in range(len(order))]},
+                    "order": lambda: {"order": [order.index(i) for i in range(len(order))]}}.get(snap["kind"])
+            if make:
+                student.call("PUT", f"{path}/answers/{place}", {"seq": 1, "response": make()})
+        student.call("POST", f"{path}/sections/{n}/finish")
+
+
+def activity(room: SchoolClass):
+    """Hasil belajar tiap siswa contoh. Yang sudah punya hasil dilewati."""
+    with SessionLocal() as db:
+        test = db.scalar(select(Assessment.id).where(Assessment.title == "Latihan Unit 1", Assessment.school_id == room.school_id,
+                                                     Assessment.status == "open").limit(1))
+    people = [("siswa.a@example.test", 4), ("siswa.c@example.test", 3)] + [(email, skip) for _, email, skip in EXTRA]
+    for n, (email, skip) in enumerate(people):
+        student = Actor(email)
+        try:
+            with SessionLocal() as db:
+                done = set(db.execute(select(Attempt.mode, Attempt.assessment_id).where(Attempt.student_id == student.user_id)).all())
+            modes = {mode for mode, _ in done}
+            if "placement" not in modes:
+                study(student, "placement", "reading", skip)
+            if "practice" not in modes:
+                study(student, "practice", "reading", skip)
+            if test and (n == 0 or n % 2) and "class" not in modes:  # sebagian belum mengerjakan
+                exam(student, test, ESSAYS[n // 2 % len(ESSAYS)], skip)
+        finally:
+            student.logout()
 
 
 def demo():
@@ -96,7 +166,8 @@ def demo():
         room = db.scalar(select(SchoolClass).where(SchoolClass.name == "CONTOH 7A"))
     if not room:
         sys.exit("Kelas contoh belum ada. Jalankan scripts.demo dulu.")
-    admin, teacher, student = Actor("superadmin@example.test"), Actor("guru@example.test"), Actor("siswa.a@example.test")
+    admin, office = Actor("superadmin@example.test"), Actor("admin@example.test")
+    teacher, student = Actor("guru@example.test"), Actor("siswa.a@example.test")
     try:
         bank(admin, objectives(admin))
         teacher.call("POST", "/auth/switch-school", {"school_id": str(room.school_id)})
@@ -105,12 +176,12 @@ def demo():
             sys.exit("Materi contoh belum ada. Jalankan scripts.demo dulu.")
         book = next((m for m in shelf if m["source"] == "standard"), shelf[0])
         student.call("PUT", "/my/goals", {"goals": ["school", "fun"], "focus": ["reading", "speaking"], "confidence": {"reading": 3, "speaking": 2}})
-        study(student, "placement", "reading")
-        study(student, "practice", "reading")
+        classmates(office, room)
+        activity(room)
         teacher.call("POST", "/tasks", {"material_id": book["id"], "class_id": str(room.id), "note": "Baca sebelum pertemuan berikutnya."})
         teacher.call("POST", "/messages", {"class_id": str(room.id), "body": "Halo semua. Tugas membaca sudah saya kirim, selamat belajar."})
     finally:
-        for actor in (admin, teacher, student):
+        for actor in (admin, office, teacher, student):
             actor.logout()
     print("Isi contoh belajar selesai dibuat.")
 

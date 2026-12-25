@@ -26,6 +26,11 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db: { condition: service_healthy }
+    healthcheck:  # sehat berarti database sudah diperbarui
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=4)"]
+      interval: 10s
+      start_period: 120s
+      start_interval: 2s
   # SEC-06: backup otomatis tiap 24 jam ke folder ./backups, disimpan 14 hari.
   # File media tidak pernah berubah, jadi cukup disalin yang baru ke ./backups/media.
   jobs:
@@ -33,7 +38,8 @@ services:
     extends: { service: api }
     command: python -m app.jobs
     ports: !reset []
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "test -n \"$$(find /tmp/etale-jobs-beat -mmin -10)\""]
@@ -47,7 +53,8 @@ services:
       PGPASSWORD: etale
       PGDATABASE: etale
     volumes: ["./backups:/backups", "api-data:/data:ro", "./ops/backup.sh:/backup.sh:ro"]
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
     restart: unless-stopped
     command: bash /backup.sh
   web:
