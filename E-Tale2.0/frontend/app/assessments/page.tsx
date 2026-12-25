@@ -4,6 +4,7 @@ import { get, patch, post, remove } from "../../lib/api";
 import { AnswerInput, isAnswered, QuestionMedia, Response, Shown } from "../../lib/answers";
 import { Key, useI18n } from "../../lib/i18n";
 import { Badge, difficulties, FormButtons, Listing, Pick, ScoreList, Scores, Skill, useDates, useSkills } from "../../lib/kit";
+import { RubricBox, RubricResult, useTitle } from "../../lib/learning";
 import { MediaPlayer } from "../../lib/media";
 import { useMe } from "../../lib/session";
 import { Column, IconButton, Stamps } from "../../lib/table";
@@ -14,7 +15,7 @@ type Assessment = Stamps & { id: string; code: string; name: string; note: strin
   classes: { id: string; name: string }[]; opens_at: string | null; closes_at: string | null; attempts: number; can_edit: boolean; can_edit_sections: boolean };
 type Line = { id: string; attempt_id: string | null; code: string; student: string; class: string; number: number | null; status: "not_started" | "in_progress" | "submitted"; submitted_at: string | null; scores: Scores | null };
 type Review = { id: string; name: string; student: string; number: number; status: string; submitted_at: string | null; scores: Scores | null;
-  answers: (Shown & { position: number; skill: Skill; score: number | null; response: Response; code: string; reason: string; key: Record<string, unknown> })[] };
+  answers: (Shown & { position: number; skill: Skill; score: number | null; response: Response; code: string; reason: string; key: Record<string, unknown>; rubric: RubricResult | null })[] };
 type Room = { id: string; name: string; teachers: { id: string }[] };
 
 const local = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "");
@@ -83,6 +84,7 @@ function ReviewView({ id, onClose }: { id: string; onClose: () => void }) {
   const { t, error } = useI18n();
   const { time } = useDates();
   const { code, run } = useAction();
+  const title = useTitle();
   const [row, setRow] = useState<Review | null>(null);
   useEffect(() => { run(async () => setRow(await get<Review>(`/attempts/${id}/review`))); }, [id]); // eslint-disable-line
   const key = (a: Review["answers"][number]) => {
@@ -93,7 +95,7 @@ function ReviewView({ id, onClose }: { id: string; onClose: () => void }) {
     <div className="card wide">
       <Alert>{code && error(code)}</Alert>
       {row && <>
-        <h2>{row.student}: {row.name}</h2>
+        <h2>{row.student}: {title(row.name)}</h2>
         <p className="muted">{t("attempt")} {row.number} · {time(row.submitted_at)}</p>
         <p><ScoreList scores={row.scores} /></p>
         {row.answers.map((a) => (
@@ -102,6 +104,7 @@ function ReviewView({ id, onClose }: { id: string; onClose: () => void }) {
             {a.media_id && <QuestionMedia id={a.media_id} saver />}
             <AnswerInput q={a} value={a.response} onChange={() => {}} disabled name={`r${a.position}`} />
             {a.kind === "recording" && a.response?.media_id && <MediaPlayer id={a.response.media_id} kind="recording" saver={false} />}
+            {a.rubric && <RubricBox row={a.rubric} />}
             {!isAnswered(a, a.response) && <small className="muted">{t("notAnswered")}</small>}
             <p className="muted">{t(["essay", "recording"].includes(a.kind) ? "gradingGuide" : "answerKey")}: <b>{key(a)}</b><br /><small>{t("whyChosen")}: {a.reason}</small></p>
           </div>

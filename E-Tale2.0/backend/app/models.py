@@ -273,12 +273,17 @@ class StudentProfile(Stamped, Base):
     certificate_type: Mapped[str | None] = mapped_column(String(20))
 
 
+# Naik setiap kali isi teks persetujuan berubah. 2: penilaian otomatis oleh layanan di luar negeri (Sprint 12).
+CONSENT_VERSION = 2
+
+
 class Consent(Base):
     """SEC-04: persetujuan orang tua. Baris terbaru yang berlaku."""
     __tablename__ = "consents"
     id: Mapped[uuid.UUID] = pk()
     student_id: Mapped[uuid.UUID] = user_fk(index=True)
     granted: Mapped[bool]
+    version: Mapped[int] = mapped_column(default=CONSENT_VERSION, server_default=text("1"))  # teks yang disetujui
     by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

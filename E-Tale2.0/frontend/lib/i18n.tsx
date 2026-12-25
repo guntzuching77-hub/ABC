@@ -1,5 +1,6 @@
 "use client";
-import { words } from "./words";
+import { learnWords } from "./learnwords";
+import { words as earlier } from "./words";
 import { createContext, useContext, useEffect, useState } from "react";
 
 const id = {
@@ -68,7 +69,7 @@ const id = {
   granted: "Disetujui",
   refused: "Tidak disetujui",
   noConsent: "Belum ada",
-  consentText: "Izin pengolahan data anak untuk belajar di E-TALE.",
+  consentText: "Izin mengolah data anak untuk belajar di E-TALE, termasuk menyimpan essay dan rekaman suaranya. Essay dan rekaman bisa dinilai otomatis oleh penyedia layanan di luar Indonesia. Yang dikirim hanya soal, rubric, dan jawabannya, tanpa nama atau sekolah. Izin bisa dicabut kapan saja.",
   myChildren: "Anak saya",
   import_: "Import dari Excel",
   importHint: "Kolom baris pertama: nama, role, email, hp. Maksimal 500 baris.",
@@ -331,7 +332,7 @@ const en: typeof id = {
   granted: "Granted",
   refused: "Not granted",
   noConsent: "None yet",
-  consentText: "Permission to process your child's data for learning on E-TALE.",
+  consentText: "Permission to process your child's data for learning on E-TALE, including storing essays and voice recordings. Essays and recordings may be scored automatically by providers outside Indonesia. Only the question, rubric and answer are sent, without a name or school. Consent can be withdrawn at any time.",
   myChildren: "My children",
   import_: "Import from Excel",
   importHint: "First row columns: nama, role, email, hp. Up to 500 rows.",
@@ -528,6 +529,7 @@ const en: typeof id = {
   e_network: "Cannot reach the server.", e_server: "Something went wrong. Try again.",
 };
 
+const words = { ...earlier, ...learnWords };
 const pick = (n: 0 | 1) => Object.fromEntries(Object.entries(words).map(([k, v]) => [k, v[n]])) as Record<keyof typeof words, string>;
 const DICT = { id: { ...id, ...pick(0) }, en: { ...en, ...pick(1) } };
 

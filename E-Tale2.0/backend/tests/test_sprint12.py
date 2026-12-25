@@ -145,6 +145,16 @@ def test_no_consent_or_young_child_means_teacher_only(client, other, third, user
     assert rows(essay(client, other, third, granted=False, users=users)) == []
 
 
+def test_old_consent_text_does_not_allow_automatic_scoring(client, other, third, users, auto, monkeypatch):
+    from app.models import Consent
+    with SessionLocal() as db:
+        db.add(Consent(student_id=users["siswaA"].id, granted=True, version=1))
+        db.commit()
+    signin(client, "parent")
+    assert client.get("/children").json()[0]["consent"]["current"] is False
+    assert rows(essay(client, other, third, granted=False, users=users)) == []
+
+
 def test_failed_speaking_stays_pending(client, other, third, users, auto, monkeypatch):
     row = essay(client, other, third, "recording", users=users)
 

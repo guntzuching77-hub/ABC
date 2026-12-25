@@ -4,6 +4,7 @@ import { ApiError, get, post } from "../../lib/api";
 import { AnswerInput, isAnswered, QuestionMedia, Response, Shown } from "../../lib/answers";
 import { Key, useI18n } from "../../lib/i18n";
 import { Badge, ScoreList, Scores, Skill, useDates } from "../../lib/kit";
+import { RubricBox, RubricResult, useTitle } from "../../lib/learning";
 import { MediaPlayer, SaverToggle, useSaver } from "../../lib/media";
 import { Outbox } from "../../lib/outbox";
 import { Recorder } from "../../lib/recorder";
@@ -16,7 +17,7 @@ type Mine = { id: string; name: string; note: string | null; opens_at: string | 
 type Question = Shown & { position: number; response: Response; seq: number };
 type View = { id: string; name: string; number: number; status: "in_progress" | "submitted"; sections: (Part & { done: boolean })[]; current: number | null; running: boolean;
   seconds_left: number | null; questions: Question[]; scores: Scores | null };
-type Review = { name: string; number: number; scores: Scores | null; answers: (Shown & { position: number; skill: Skill; score: number | null; response: Response })[] };
+type Review = { name: string; number: number; scores: Scores | null; answers: (Shown & { position: number; skill: Skill; score: number | null; response: Response; rubric: RubricResult | null })[] };
 
 function Exam({ start, onClose }: { start: View; onClose: () => void }) {
   const { t, error } = useI18n();
@@ -142,18 +143,20 @@ function Exam({ start, onClose }: { start: View; onClose: () => void }) {
 function MyReview({ id, onClose }: { id: string; onClose: () => void }) {
   const { t, error } = useI18n();
   const { code, run } = useAction();
+  const title = useTitle();
   const [row, setRow] = useState<Review | null>(null);
   useEffect(() => { run(async () => setRow(await get<Review>(`/attempts/${id}/review`))); }, [id]); // eslint-disable-line
   return (
     <div className="card wide">
       <Alert>{code && error(code)}</Alert>
-      {row && <><h2>{row.name}</h2><p><ScoreList scores={row.scores} /></p>
+      {row && <><h2>{title(row.name)}</h2><p><ScoreList scores={row.scores} /></p>
         {row.answers.map((a) => (
           <div className="block" key={a.position}>
             <div className="line"><span>{a.position + 1}. {t(`sk_${a.skill}`)}</span><Badge kind={a.score === null ? "pending" : a.score === 1 ? "active" : a.score === 0 ? "inactive" : "ready"}>{a.score === null ? t("notGraded") : a.score === 1 ? t("right") : a.score === 0 ? t("wrong") : t("partly")}</Badge></div>
             {a.media_id && <QuestionMedia id={a.media_id} saver />}
             <AnswerInput q={a} value={a.response} onChange={() => {}} disabled name={`r${a.position}`} />
             {a.kind === "recording" && a.response?.media_id && <MediaPlayer id={a.response.media_id} kind="recording" saver />}
+            {a.rubric && <RubricBox row={a.rubric} />}
           </div>
         ))}</>}
       <div className="actions"><button type="button" className="linkish" onClick={onClose}>{t("close")}</button></div>

@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { ApiError, get, post } from "./api";
 import { useI18n } from "./i18n";
 import { Icon, Nav } from "./menu";
+import { Bell } from "./notices";
 import { SidebarEdge, useSidebar } from "./sidebar";
 import type { Me } from "./session";
 import { brandStyle, useBrand } from "./brand";
@@ -57,6 +58,7 @@ export function Shell({ title, sub, back, right, children }: {
         <header>
           {back ? <Link href={back.href} onClick={back.onClick}>← {back.label}</Link> : mark}
           <span className="right">
+            {app && <Bell />}
             {app && <Logout />}
             {right}
             <button type="button" className="lang" onClick={toggle} aria-label="Bahasa / Language">

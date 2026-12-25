@@ -28,6 +28,15 @@ const PATHS = {
   questions: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.400-1 .900-1 1.700M12 17h.010",
   assessments: "M7 4h10v17H7zM10 2h4v4h-4zM10 13l2 2 3-4",
   tests: "M4 20h4L19 9a2.800 2.800 0 0 0-4-4L4 16zM13 20h7",
+  "my-learning": "M4 5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2zm0 15a2 2 0 0 0 2 2h14v-4M10 7l5 3.500-5 3.500z",
+  "learning-map": "M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.500 15.500l4-5M13.700 7.700l3.600-1.900",
+  messages: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5",
+  children: "M9 10a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 21v-3c0-3 2.500-5 6-5s6 2 6 5v3M17 13a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM17 15.500c2.500 0 4 1.500 4 3.500v2",
+  teaching: "M3 4h18v12H3zM7 13v-3M12 13V7M17 13v-4M8 21l4-5 4 5",
+  tasks: "M5 4h14v17H5zM9 2h6v4H9zM8 11h8M8 15h5",
+  reviews: "M12 3l2.700 5.600 6.300.900-4.500 4.300 1 6.200-5.500-2.900L6.500 20l1-6.200L3 9.500l6.300-.900z",
+  reports: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  engine: "M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   password: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   logout: "M15 4h4v16h-4M10 16l4-4-4-4M14 12H4",
 };
@@ -42,6 +51,7 @@ export type Item = { key: Name; href: string };
 
 const GROUP: Partial<Record<Name | "home", Key>> = {
   foundations: "g_org", schools: "g_org", levels: "g_org", transfers: "g_org", users: "g_people", classes: "g_people",
+  "my-learning": "g_learn", "learning-map": "g_learn", children: "g_learn", teaching: "g_learn", tasks: "g_learn", reviews: "g_learn", messages: "g_learn", reports: "g_learn", engine: "g_learn",
   tests: "g_learn", library: "g_learn", materials: "g_learn", questions: "g_learn", assessments: "g_learn", tags: "g_learn", shares: "g_learn",
   creators: "g_money", catalog: "g_money", plans: "g_money", subscriptions: "g_money", invoices: "g_money", fees: "g_money", logs: "g_system",
 };
@@ -55,10 +65,12 @@ export function menuFor(me: Me): Item[] {
   const all: [Name, boolean | undefined][] = [
     ["foundations", read("foundations")], ["schools", read("schools")], ["levels", read("platform")],
     ["transfers", read("transfers")], ["users", read("users") && !onlyTeacher], ["classes", read("assignment")],
-    ["tests", is("student")], ["library", is("teacher", "school_admin", "principal")],
+    ["my-learning", is("student")], ["learning-map", is("student")], ["children", is("parent")],
+    ["teaching", is("teacher", "school_admin", "principal")], ["tasks", is("teacher", "school_admin", "principal")], ["reviews", is("teacher")],
+    ["tests", is("student")], ["messages", is("student", "teacher")], ["reports", is("super_admin", "foundation", "teacher", "school_admin", "principal")], ["library", is("teacher", "school_admin", "principal")],
     ["materials", is("super_admin", "material_creator", "teacher", "school_admin", "principal")],
     ["questions", is("super_admin", "teacher", "school_admin", "principal")],
-    ["assessments", is("teacher", "school_admin", "principal")], ["tags", is("super_admin")],
+    ["assessments", is("teacher", "school_admin", "principal")], ["tags", is("super_admin")], ["engine", is("super_admin")],
     ["shares", is("foundation", "school_admin", "principal")],
     ["creators", is("super_admin", "material_creator")],
     ["catalog", is("super_admin", "material_creator", "foundation", "school_admin", "principal")],

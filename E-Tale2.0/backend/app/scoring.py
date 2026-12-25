@@ -21,6 +21,7 @@ from .parameters import current
 
 RUBRIC_OF = {"essay": "writing", "recording": "speaking"}
 MAX_TRIES = 3
+AUTO_FROM = 2  # versi teks persetujuan pertama yang menyebut penilaian otomatis
 log = logging.getLogger(__name__)
 
 
@@ -31,10 +32,11 @@ def ready(kind: str) -> bool:
 
 
 def allowed(db: Session, attempt: Attempt, minimum: int) -> bool:
-    consent = db.scalar(select(Consent.granted).where(Consent.student_id == attempt.student_id).order_by(Consent.at.desc()).limit(1))
+    """Persetujuan dengan teks lama belum menyebut penilaian otomatis, jadi belum cukup."""
+    consent = db.scalar(select(Consent).where(Consent.student_id == attempt.student_id).order_by(Consent.at.desc()).limit(1))
     grade = db.scalar(select(SchoolClass.grade).join(ClassStudent, ClassStudent.class_id == SchoolClass.id).where(
         ClassStudent.user_id == attempt.student_id, ClassStudent.ended_at.is_(None), SchoolClass.school_id == attempt.school_id).limit(1))
-    return bool(consent) and grade is not None and grade >= minimum
+    return bool(consent and consent.granted and consent.version >= AUTO_FROM) and grade is not None and grade >= minimum
 
 
 def request(db: Session, attempt: Attempt):

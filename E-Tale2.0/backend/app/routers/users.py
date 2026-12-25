@@ -11,7 +11,7 @@ from .. import billing, security
 from ..db import get_db
 from ..deps import audit, fail, require_csrf, revoke_sessions
 from ..excel import MAX_IMPORT_BYTES, open_book, table as sheet_table
-from ..models import (ClassStudent, ClassTeacher, Consent, Foundation, ParentChild, School, SchoolClass, User, UserRole,
+from ..models import (CONSENT_VERSION, ClassStudent, ClassTeacher, Consent, Foundation, ParentChild, School, SchoolClass, User, UserRole,
                       now, touch, SCHOOL_ROLES)
 from ..rbac import ALL, Ctx, context, deny, scope, usable_foundation, usable_school
 from ..schemas import ConsentInput, Link, NewUser, RoleGrant, Transfer, UserUpdate
@@ -348,7 +348,7 @@ def link_child(parent_id: uuid.UUID, data: Link, request: Request, ctx: Ctx = De
 
 def latest_consent(db: Session, student_id: uuid.UUID):
     row = db.scalar(select(Consent).where(Consent.student_id == student_id).order_by(Consent.at.desc()).limit(1))
-    return {"granted": row.granted, "at": row.at} if row else None
+    return {"granted": row.granted, "at": row.at, "current": row.version == CONSENT_VERSION} if row else None
 
 
 def own_child(db: Session, ctx: Ctx, student_id: uuid.UUID) -> User | None:
@@ -389,7 +389,7 @@ def set_consent(student_id: uuid.UUID, data: ConsentInput, request: Request, ctx
             fail(422, "invalid_input")
     db.add(Consent(student_id=child.id, granted=data.granted, by_id=ctx.user.id))
     audit(db, request, "set_consent", actor=ctx.user.id, target=child.id, school=ctx.school_id,
-          detail={"after": {"granted": data.granted}})
+          detail={"after": {"granted": data.granted, "version": CONSENT_VERSION}})
     db.commit()
     return {"consent": latest_consent(db, child.id)}
 

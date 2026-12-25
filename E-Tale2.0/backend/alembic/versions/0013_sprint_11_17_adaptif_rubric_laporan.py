@@ -273,6 +273,7 @@ def upgrade():
     op.create_index('ix_attempt_submitted', 'attempts', ['school_id', 'submitted_at'], unique=False)
     op.create_index('uq_running_adaptive', 'attempts', ['student_id', 'mode', 'skill'], unique=True, postgresql_where=sa.text("status = 'in_progress' AND mode <> 'class'"))
     op.create_foreign_key(None, 'attempts', 'subcompetencies', ['subcompetency_id'], ['id'])
+    op.add_column('consents', sa.Column('version', sa.Integer(), server_default=sa.text('1'), nullable=False))
     op.create_check_constraint('attempt_mode', 'attempts', "mode IN ('class','placement','practice','check')")
     op.create_check_constraint('attempt_assessment', 'attempts', "(mode = 'class') = (assessment_id IS NOT NULL)")
     # Log keputusan mesin tidak bisa diubah. Log aktivitas hanya boleh dihapus oleh arsip dan hanya bila lebih tua dari 5 tahun.

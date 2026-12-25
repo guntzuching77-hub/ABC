@@ -10,7 +10,10 @@ type Log = { id: string; time: string; actor: string | null; role: string | null
 const ACTIONS = ["login", "logout", "create_user", "update_user", "grant_role", "assign", "unassign", "create_class", "update_class", "delete_foundation", "delete_school", "delete_class", "delete_user",
   "create_school", "update_school", "create_foundation", "update_foundation", "transfer_student", "link_child",
   "set_consent", "import_users", "reset_request", "reset_password", "change_password", "create_student_otp",
-  "create_reset_code", "temporary_password", "switch_school", "account_locked"];
+  "create_reset_code", "temporary_password", "switch_school", "account_locked",
+  "open_material", "complete_material", "save_goals", "reschedule", "start_placement", "submit_placement", "start_practice", "submit_practice", "start_check", "submit_check",
+  "create_task", "create_recommendation", "cancel_task", "send_message", "score_answer", "change_mastery", "export_report", "change_notifications",
+  "change_config", "approve_config", "set_prerequisites"];
 
 export default function Logs() {
   const { t, error, lang } = useI18n();
