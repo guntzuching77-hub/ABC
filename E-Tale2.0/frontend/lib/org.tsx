@@ -9,7 +9,7 @@ import { FOUNDATION_PROFILE, FoundationFields, LogoChange, PROFILE, Profile, Sch
 import { Column, DataTable, IconButton, StatusFilter, Stamps, useList, useStampColumns } from "./table";
 import { Alert, Field, Shell, useAction } from "./ui";
 
-type Org = Stamps & Profile & { subdomain?: string | null; has_logo?: boolean; has_photo?: boolean; id: string; code: string; name: string; status: "active" | "inactive"; foundation_id?: string | null; in_use?: boolean };
+type Org = Stamps & Profile & { school_count?: number; subdomain?: string | null; has_logo?: boolean; has_photo?: boolean; id: string; code: string; name: string; status: "active" | "inactive"; foundation_id?: string | null; in_use?: boolean };
 type Me = { permissions: Record<string, string>; roles: { role: string }[] };
 
 /** Layar yayasan dan sekolah. Tombol hanya bantuan tampilan; hak akses ditegakkan di server. */
@@ -99,6 +99,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
         </span>
       </span>
     ) : "–" }] : []),
+    ...(!school ? [{ label: t("schoolCount"), sort: "school_count", render: (o: Org) => <span>{o.school_count ?? 0}</span> }] : []),
     { label: t("h_status"), sort: "status", render: (o) => <span className={`badge ${o.status}`}>{t(o.status)}</span> },
     ...stampColumns,
     { label: t("h_actions"), render: (o: Org) => (

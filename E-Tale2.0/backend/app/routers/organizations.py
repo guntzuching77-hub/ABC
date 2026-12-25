@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -33,7 +33,10 @@ def foundation_json(db: Session, ctx: Ctx, f: Foundation):
 
 def foundation_rows(db: Session, ctx: Ctx, rows: list):
     used = used_foundations(db, [f.id for f in rows])
-    return [{**foundation_json(db, ctx, f), "in_use": f.id in used} for f in rows]
+    counts = dict(db.execute(select(School.foundation_id, func.count())
+                             .where(School.foundation_id.in_([f.id for f in rows]))
+                             .group_by(School.foundation_id)).all())
+    return [{**foundation_json(db, ctx, f), "in_use": f.id in used, "school_count": counts.get(f.id, 0)} for f in rows]
 
 
 def school_json(db: Session, ctx: Ctx, s: School):

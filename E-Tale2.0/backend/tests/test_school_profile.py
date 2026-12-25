@@ -80,3 +80,12 @@ def test_foundation_profile_and_photo(client, other):
     token = client.get("/auth/csrf").json()["csrf_token"]
     assert client.delete(f"{url}/photo", headers={"x-csrf-token": token}).json()["has_photo"] is False
     assert client.get("/foundations").json() and client.get(f"{url}/logo").status_code == 200
+
+
+def test_foundation_list_counts_its_schools(client):
+    signin(client, SUPER)
+    rows = {f["code"]: f for f in client.get("/foundations").json()}
+    schools = client.get("/schools").json()
+    for code, row in rows.items():
+        assert row["school_count"] == sum(1 for s in schools if s["foundation_id"] == row["id"]), code
+    assert rows["CONTOH"]["school_count"] >= 1
