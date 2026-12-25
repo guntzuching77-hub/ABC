@@ -8,12 +8,15 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import grading
+from .. import grading, learning, scoring
+from ..badges import award
 from ..clock import WIB
 from ..db import get_db
 from ..deps import audit, fail, require_csrf
 from ..models import ClassStudent, ParentChild, User, now
 from ..models_content import Answer, Assessment, AssessmentClass, Attempt
+from ..models_learning import RubricScore
+from ..notify import notify, parents
 from ..rbac import Ctx, context, deny
 from ..schemas_content import SaveAnswer
 from .assessments import pool, visible_classes
@@ -52,10 +55,20 @@ def set_section(attempt: Attempt, n: int, **values):
     attempt.sections = [{**s, **values} if i == n else s for i, s in enumerate(attempt.sections)]
 
 
+def title(db: Session, attempt: Attempt) -> str:
+    """Nama assessment guru, atau mode dan skill untuk yang dibuat mesin (diterjemahkan di layar)."""
+    return db.get(Assessment, attempt.assessment_id).title if attempt.assessment_id else f"{attempt.mode}:{attempt.skill}"
+
+
 def score(db: Session, attempt: Attempt):
+    """Essay dan rekaman memakai nilai rubric yang sudah sah; tanpa itu, menunggu penilaian."""
+    rubric = dict(db.execute(select(RubricScore.position, RubricScore.total).where(
+        RubricScore.attempt_id == attempt.id, RubricScore.status == "final")).all())
     totals: dict = {}
     for row in db.scalars(select(Answer).where(Answer.attempt_id == attempt.id)):
         row.score = grading.grade(row.snapshot, row.response)
+        if row.score is None and row.position in rubric:
+            row.score = round(rubric[row.position] / 100, 4)
         points = row.snapshot["points"]
         part = totals.setdefault(row.snapshot["skill"], {"got": 0.0, "of": 0, "pending": 0})
         if row.score is None:
@@ -71,6 +84,18 @@ def submit(db: Session, attempt: Attempt, at: datetime):
     attempt.status, attempt.submitted_at = "submitted", at
     db.flush()
     score(db, attempt)
+    scoring.request(db, attempt)
+    finished(db, attempt)
+
+
+def finished(db: Session, attempt: Attempt):
+    """Setelah dikirim, atau setelah penilaian essay dan rekaman lengkap: pakai hasilnya, lalu beri tahu."""
+    learning.process(db, attempt)
+    if attempt.processed_at and attempt.mode != "practice":
+        for user in (attempt.student_id, *parents(db, attempt.student_id)):
+            notify(db, user, "result", {"title": title(db, attempt)}, key=f"result:{attempt.id}",
+                   link="/my-learning" if user == attempt.student_id else "/children")
+    award(db, attempt.student_id)
 
 
 def settle(db: Session, attempt: Attempt):
@@ -82,7 +107,7 @@ def settle(db: Session, attempt: Attempt):
     if end and now() > end + GRACE:
         set_section(attempt, n, finished_at=end.isoformat())
         n = position(attempt)
-    assessment = db.get(Assessment, attempt.assessment_id)
+    assessment = db.get(Assessment, attempt.assessment_id) if attempt.assessment_id else None
     if n is None:
         submit(db, attempt, end or now())
     elif not attempt.sections[n]["started_at"] and not live(assessment):
@@ -91,7 +116,6 @@ def settle(db: Session, attempt: Attempt):
 
 def view(db: Session, attempt: Attempt):
     """Hanya soal bagian yang sedang berjalan, tanpa kunci."""
-    assessment = db.get(Assessment, attempt.assessment_id)
     n = position(attempt) if attempt.status == "in_progress" else None
     section = attempt.sections[n] if n is not None else None
     questions = []
@@ -99,7 +123,7 @@ def view(db: Session, attempt: Attempt):
         for a in db.scalars(select(Answer).where(Answer.attempt_id == attempt.id, Answer.section == n).order_by(Answer.position)):
             questions.append({"position": a.position, "response": a.response, "seq": a.seq, **grading.student_view(a.snapshot)})
     end = moment(section["deadline"]) if section else None
-    return {"id": str(attempt.id), "name": assessment.title, "number": attempt.number, "status": attempt.status,
+    return {"id": str(attempt.id), "name": title(db, attempt), "mode": attempt.mode, "number": attempt.number, "status": attempt.status,
             "sections": [{"skill": s["skill"], "minutes": s["minutes"], "count": s["count"], "done": bool(s["finished_at"])}
                          for s in attempt.sections],
             "current": n, "running": bool(section and section["started_at"]),
@@ -112,6 +136,14 @@ def owned(db: Session, request: Request, ctx: Ctx, attempt_id: uuid.UUID, action
     if not row or not ctx.has("student") or row.student_id != ctx.user.id:
         deny(db, request, ctx, action, target=attempt_id)
     settle(db, row)
+    return row
+
+
+def classic(db: Session, row: Attempt) -> Attempt:
+    """Assessment dari mesin punya jalurnya sendiri (routers/adaptive.py)."""
+    if row.mode != "class":
+        db.commit()
+        fail(409, "wrong_mode")
     return row
 
 
@@ -162,6 +194,7 @@ def draw(db: Session, ctx: Ctx, row: Assessment, attempt: Attempt):
             reason = (f"{section['skill']}, tingkat {section['min_difficulty']}-{section['max_difficulty']}, "
                       + ("belum pernah dikerjakan" if not times else f"pernah dikerjakan {times} kali"))
             db.add(Answer(attempt_id=attempt.id, position=number, section=n, question_id=question.id, reason=reason,
+                          subcompetency_id=question.objective.subcompetency_id,
                           snapshot=grading.snapshot(question, section["skill"], rng)))
             number += 1
 
@@ -211,7 +244,7 @@ def read_attempt(attempt_id: uuid.UUID, request: Request, ctx: Ctx = Depends(con
 @router.post("/attempts/{attempt_id}/sections/{n}/start", dependencies=SAVE)
 def start_section(attempt_id: uuid.UUID, n: int, request: Request, ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
     """Waktu bagian ini baru berjalan saat siswa siap."""
-    row = owned(db, request, ctx, attempt_id, "start_section")
+    row = classic(db, owned(db, request, ctx, attempt_id, "start_section"))
     if row.status == "in_progress" and position(row) == n and not row.sections[n]["started_at"]:
         end = now() + timedelta(minutes=row.sections[n]["minutes"])
         closes = db.get(Assessment, row.assessment_id).closes_at
@@ -224,7 +257,7 @@ def start_section(attempt_id: uuid.UUID, n: int, request: Request, ctx: Ctx = De
 @router.post("/attempts/{attempt_id}/sections/{n}/finish", dependencies=SAVE)
 def finish_section(attempt_id: uuid.UUID, n: int, request: Request, ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
     """Aman dikirim ulang. Bagian yang selesai tidak bisa dibuka lagi."""
-    row = owned(db, request, ctx, attempt_id, "finish_section")
+    row = classic(db, owned(db, request, ctx, attempt_id, "finish_section"))
     if row.status == "in_progress" and position(row) == n and row.sections[n]["started_at"]:
         set_section(row, n, finished_at=now().isoformat())
         if position(row) is None:
@@ -245,7 +278,7 @@ def one_answer(db: Session, request: Request, ctx: Ctx, row: Attempt, place: int
 @router.put("/attempts/{attempt_id}/answers/{place}", dependencies=SAVE)
 def save_answer(attempt_id: uuid.UUID, place: int, data: SaveAnswer, request: Request, ctx: Ctx = Depends(context),
                 db: Session = Depends(get_db)):
-    row = owned(db, request, ctx, attempt_id, "save_answer")
+    row = classic(db, owned(db, request, ctx, attempt_id, "save_answer"))
     answer = one_answer(db, request, ctx, row, place, "save_answer")
     if row.status != "in_progress" or answer.section != position(row) or not row.sections[answer.section]["started_at"]:
         db.commit()
@@ -268,6 +301,9 @@ def save_recording(attempt_id: uuid.UUID, place: int, file: UploadFile, request:
     section = row.sections[answer.section]
     if answer.snapshot["kind"] != "recording":
         fail(422, "invalid_input")
+    if row.mode != "class" and row.state["current"] != place:
+        db.commit()
+        fail(409, "section_closed")
     ended = moment(section["finished_at"])
     if not section["started_at"] or (ended and now() > ended + UPLOAD_GRACE):
         db.commit()
@@ -281,6 +317,7 @@ def save_recording(attempt_id: uuid.UUID, place: int, file: UploadFile, request:
         if row.status == "submitted":
             db.flush()
             score(db, row)
+            scoring.request(db, row)
     db.commit()
     return {"seq": answer.seq, "saved_at": answer.saved_at, "response": answer.response}
 
@@ -307,14 +344,16 @@ def review(attempt_id: uuid.UUID, request: Request, ctx: Ctx = Depends(context),
     if not staff and row.status != "submitted":
         fail(409, "not_finished")
     answers = []
+    rated = scoring.latest(db, row.id)
     for a in db.scalars(select(Answer).where(Answer.attempt_id == row.id).order_by(Answer.position)):
-        item = {"position": a.position, "skill": a.snapshot["skill"], "score": a.score, "response": a.response,
+        item = {"rubric": scoring.rubric_json(db, rated.get(a.position), staff=staff), "position": a.position, "skill": a.snapshot["skill"], "score": a.score, "response": a.response,
                 "saved_at": a.saved_at, **grading.student_view(a.snapshot)}
         if staff:
             item |= {"code": a.snapshot["code"], "key": a.snapshot["data"], "reason": a.reason}
         answers.append(item)
     student = db.get(User, row.student_id)
-    return {"id": str(row.id), "name": db.get(Assessment, row.assessment_id).title, "student": student.name, "number": row.number,
+    return {"id": str(row.id), "name": title(db, row), "mode": row.mode, "late": row.late, "student": student.name,
+            "student_id": str(student.id), "number": row.number,
             "status": row.status, "started_at": row.started_at, "submitted_at": row.submitted_at, "scores": row.scores,
             "answers": answers}
 
@@ -328,7 +367,7 @@ def child_scores(student_id: uuid.UUID, request: Request, ctx: Ctx = Depends(con
     for a in rows:
         settle(db, a)
     db.commit()
-    return [{"id": str(a.id), "name": db.get(Assessment, a.assessment_id).title, "number": a.number, "status": a.status,
+    return [{"id": str(a.id), "name": title(db, a), "mode": a.mode, "number": a.number, "status": a.status,
              "submitted_at": a.submitted_at, "scores": a.scores} for a in rows]
 
 

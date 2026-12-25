@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from . import clock
 from .billing import license_overdue
-from .models import ClassTeacher, SchoolClass
-from .models_content import License, Material, MaterialShare, Product, ProductMaterial
+from .models import ClassStudent, ClassTeacher, SchoolClass
+from .models_content import License, LicenseClass, Material, MaterialShare, Product, ProductMaterial
+from .models_learning import StudyItem
 from .rbac import Ctx, scope
 
 SOURCES = ("standard", "licensed", "creator", "school", "shared")
@@ -52,6 +53,28 @@ def library(db: Session, ctx: Ctx) -> dict[uuid.UUID, str]:
     return usable_materials(db, ctx.school_id, levels)
 
 
+def student_materials(db: Session, student_id: uuid.UUID, school_id: uuid.UUID) -> dict[uuid.UUID, str]:
+    """Materi berlisensi yang boleh dipelajari siswa ini: menurut jenjang dan kelasnya."""
+    rooms = db.execute(select(SchoolClass.id, SchoolClass.level_id).join(ClassStudent, ClassStudent.class_id == SchoolClass.id)
+                       .where(ClassStudent.user_id == student_id, ClassStudent.ended_at.is_(None),
+                              SchoolClass.school_id == school_id)).all()
+    found = usable_materials(db, school_id, {level for _, level in rooms})
+    limited: dict = {}  # materi Pembuat yang hanya dibeli untuk kelas tertentu
+    for material_id, class_id in db.execute(
+            select(License.material_id, LicenseClass.class_id).join(LicenseClass, LicenseClass.license_id == License.id)
+            .where(License.school_id == school_id, License.status == "active", License.material_id.is_not(None))):
+        limited.setdefault(material_id, set()).add(class_id)
+    mine = {i for i, _ in rooms}
+    return {i: source for i, source in found.items() if source != "creator" or i not in limited or limited[i] & mine}
+
+
+def studies(db: Session, ctx: Ctx, material_id: uuid.UUID) -> bool:
+    """LRN-01: siswa hanya membuka materi yang ditugaskan atau direkomendasikan, selama lisensinya berlaku."""
+    return ctx.has("student") and bool(db.scalar(select(StudyItem.id).where(
+        StudyItem.student_id == ctx.user.id, StudyItem.material_id == material_id, StudyItem.status != "cancelled",
+        StudyItem.school_id == ctx.school_id).limit(1))) and material_id in student_materials(db, ctx.user.id, ctx.school_id)
+
+
 def reviews(db: Session, ctx: Ctx, row: Material) -> bool:
     """Super Admin memeriksa materi platform dan Pembuat; kepala sekolah memeriksa materi sekolahnya."""
     if row.owner != "school":
@@ -76,4 +99,5 @@ def share_party(db: Session, ctx: Ctx, row: Material) -> bool:
 
 
 def may_read(db: Session, ctx: Ctx, row: Material) -> bool:
-    return manages(ctx, row) or reviews(db, ctx, row) or row.id in library(db, ctx) or share_party(db, ctx, row)
+    return manages(ctx, row) or reviews(db, ctx, row) or row.id in library(db, ctx) or studies(db, ctx, row.id) \
+        or share_party(db, ctx, row)

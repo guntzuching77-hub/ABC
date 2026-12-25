@@ -57,3 +57,20 @@ MEDIA_DIR = os.getenv("MEDIA_DIR", "media")
 S3_BUCKET = os.getenv("S3_BUCKET", "")
 S3_ENDPOINT = os.getenv("S3_ENDPOINT", "")  # kosong = AWS; isi untuk penyedia lain
 S3_REGION = os.getenv("S3_REGION", "")
+
+# WhatsApp resmi (NTF-03). Tanpa token, saluran ini mati di server; di laptop pesannya ditulis ke OUTBOX_FILE.
+WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
+WHATSAPP_PHONE_ID = os.getenv("WHATSAPP_PHONE_ID", "")
+WHATSAPP_TEMPLATE = os.getenv("WHATSAPP_TEMPLATE", "etale_notifikasi")
+WHATSAPP_VERSION = os.getenv("WHATSAPP_VERSION", "v26.0")
+WHATSAPP_READY = bool(WHATSAPP_TOKEN and WHATSAPP_PHONE_ID) or APP_ENV == "local"
+
+# Penilaian otomatis (RUB-02, RUB-03). Kosong = semua essay dan rekaman dinilai guru.
+WRITING_PROVIDER = os.getenv("WRITING_PROVIDER", "")    # claude
+WRITING_MODEL = os.getenv("WRITING_MODEL", "claude-opus-5-6")
+SPEAKING_PROVIDER = os.getenv("SPEAKING_PROVIDER", "")  # azure
+AZURE_SPEECH_ENDPOINT = os.getenv("AZURE_SPEECH_ENDPOINT", "").rstrip("/")  # https://NAMA.cognitiveservices.azure.com
+AZURE_SPEECH_KEY = os.getenv("AZURE_SPEECH_KEY", "")
+
+# Ditulis app.jobs setiap putaran yang berhasil; dibaca pemeriksaan kesehatan.
+JOBS_BEAT = os.getenv("JOBS_BEAT", "/tmp/etale-jobs-beat")

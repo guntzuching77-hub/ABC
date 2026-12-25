@@ -1,6 +1,6 @@
 from alembic import context
 
-from app import config, models  # noqa: F401  (mendaftarkan tabel)
+from app import config, main, models  # noqa: F401  (mendaftarkan tabel)
 from app.db import Base, engine
 
 if context.is_offline_mode():

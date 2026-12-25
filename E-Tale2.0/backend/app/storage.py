@@ -26,6 +26,9 @@ class LocalStorage:
         shutil.copyfile(source, partial)
         partial.replace(target)
 
+    def fetch(self, key: str, target: Path):
+        shutil.copyfile(self.folder / key, target)
+
     def exists(self, key: str) -> bool:
         return (self.folder / key).is_file()
 
@@ -45,6 +48,9 @@ class S3Storage:
 
     def put(self, key: str, source: Path, mime: str):
         self.client.upload_file(str(source), self.bucket, key, ExtraArgs={"ContentType": mime})
+
+    def fetch(self, key: str, target: Path):
+        self.client.download_file(self.bucket, key, str(target))
 
     def exists(self, key: str) -> bool:
         return self.client.list_objects_v2(Bucket=self.bucket, Prefix=key, MaxKeys=1).get("KeyCount", 0) > 0

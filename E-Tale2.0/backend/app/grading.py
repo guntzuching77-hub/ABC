@@ -160,3 +160,17 @@ def grade(snap: dict, response: dict | None) -> float | None:
     if kind == "essay" and not response["text"].strip():
         return 0.0
     return None
+
+
+def hint(snap: dict) -> dict:
+    """Bantuan saat latihan. Memakainya mengurangi Independence di DDA."""
+    kind, data, order = snap["kind"], snap["data"], snap["order"]
+    if kind == "multiple_choice":  # satu pilihan yang pasti salah (nomor di layar)
+        return {"wrong": next(n for n, i in enumerate(order) if i != data["correct"])}
+    if kind == "fill":
+        return {"starts": [b[0][0] for b in data["blanks"]]}
+    if kind == "match":
+        return {"pair": [data["pairs"][0][0], data["pairs"][0][1]]}
+    if kind == "order":
+        return {"first": data["words"][0]}
+    return {}

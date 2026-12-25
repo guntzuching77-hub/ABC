@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from ..content import library, manages, may_read, reviews
+from ..content import library, manages, may_read, reviews, studies
 from ..db import get_db
 from ..deps import audit, fail, require_csrf
 from ..models import now
@@ -20,6 +20,7 @@ from ..schemas_content import ApproveMaterial, MaterialData, MaterialFlags, Reje
 from ..stamps import stamps
 from .common import change, page_ok, school_names
 from .fees import creators
+from .learn import open_items, opened
 from .settings import settings_of
 from .tags import tag_json, usable_objective
 
@@ -163,7 +164,10 @@ def read_material(material_id: uuid.UUID, request: Request, ctx: Ctx = Depends(c
     if not row or not may_read(db, ctx, row) or (not row.live_id and not (manages(ctx, row) or reviews(db, ctx, row))):
         deny(db, request, ctx, "open_material", target=material_id)
     in_library = row.id in library(db, ctx)
-    if in_library:  # dipakai: dicatat (PRD 6.2), dan menjadi syarat memberi rating
+    study = studies(db, ctx, row.id)
+    if study:
+        opened(db, ctx, row.id)
+    if in_library or study:  # dipakai: dicatat (PRD 6.2), dan menjadi syarat memberi rating
         view = db.get(MaterialView, (row.id, ctx.user.id))
         if view:
             view.last_at = now()
@@ -171,7 +175,8 @@ def read_material(material_id: uuid.UUID, request: Request, ctx: Ctx = Depends(c
             db.add(MaterialView(material_id=row.id, user_id=ctx.user.id))
         audit(db, request, "open_material", actor=ctx.user.id, target=row.id, school=ctx.school_id)
         db.commit()
-    return {**detail(db, ctx, row), "in_library": in_library}
+    return {**detail(db, ctx, row), "in_library": in_library,
+            "study": {"open": bool(open_items(db, ctx, row.id))} if study else None}
 
 
 @router.post("", status_code=201, dependencies=SAVE)

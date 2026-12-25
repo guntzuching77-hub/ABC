@@ -12,6 +12,7 @@ from .models_billing import SKILLS, moment, money, one_of, person
 
 VERSION_STATUS = ("draft", "submitted", "approved", "published", "rejected", "archived")
 QUESTION_KINDS = ("multiple_choice", "true_false", "fill", "match", "order", "essay", "recording")
+ATTEMPT_MODES = ("class", "placement", "practice", "check")
 
 
 class Subcompetency(Stamped, Base):
@@ -265,10 +266,23 @@ class Attempt(Base):
     __tablename__ = "attempts"
     __table_args__ = (UniqueConstraint("assessment_id", "student_id", "number"),
                       CheckConstraint(one_of("status", ("in_progress", "submitted")), name="attempt_status"),
+                      CheckConstraint(one_of("mode", ATTEMPT_MODES), name="attempt_mode"),
+                      CheckConstraint("(mode = 'class') = (assessment_id IS NOT NULL)", name="attempt_assessment"),
+                      Index("uq_running_adaptive", "student_id", "mode", "skill", unique=True,
+                            postgresql_where=text("status = 'in_progress' AND mode <> 'class'")),
+                      Index("ix_attempt_submitted", "school_id", "submitted_at"),
                       Index("uq_running_attempt", "assessment_id", "student_id", unique=True,
                             postgresql_where=text("status = 'in_progress'")))
     id: Mapped[uuid.UUID] = pk()
-    assessment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assessments.id"), index=True)
+    # class: assessment dari guru. placement, practice, check: soal dipilih mesin satu per satu (Sprint 11-14).
+    mode: Mapped[str] = mapped_column(String(10), default="class", server_default="class")
+    assessment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assessments.id"), index=True)
+    skill: Mapped[str | None] = mapped_column(String(12))
+    subcompetency_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("subcompetencies.id"))
+    # Hanya untuk mode adaptif: {current, level, config_id, reason}
+    state: Mapped[dict | None] = mapped_column(JSONB)
+    late: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    processed_at: Mapped[datetime | None] = moment()  # hasilnya sudah dipakai mesin adaptif
     student_id: Mapped[uuid.UUID] = user_fk(index=True)
     school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
     number: Mapped[int]
@@ -288,6 +302,8 @@ class Answer(Base):
     position: Mapped[int] = mapped_column(primary_key=True)
     section: Mapped[int]
     question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("questions.id"), index=True)
+    subcompetency_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subcompetencies.id"), index=True)
+    helped: Mapped[bool] = mapped_column(default=False, server_default=text("false"))  # memakai petunjuk
     snapshot: Mapped[dict] = mapped_column(JSONB)  # termasuk kunci: jangan dikirim utuh ke siswa
     reason: Mapped[str] = mapped_column(String(200))  # alasan soal ini dipilih (FR-AL-05)
     response: Mapped[dict | None] = mapped_column(JSONB)

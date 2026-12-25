@@ -4,16 +4,16 @@ from fastapi.responses import JSONResponse
 
 from . import config
 from .convert import MAX_BYTES
-from .routers import (assessments, attempts, auth, branding, classes, creators, dashboard, fees, invoices, levels, logs,
-                      materials, media, mfa, organizations, plans, profiles, questions, reset, settings, shares, shop,
-                      students, subscriptions, tags, transfers, users)
+from .routers import (adaptive, assessments, attempts, auth, branding, classes, creators, dashboard, fees, invoices, learn, levels, logs,
+                      materials, media, mfa, notices, organizations, plans, profiles, questions, reports, reset, rubrics,
+                      settings, shares, shop, students, subscriptions, tags, teaching, transfers, users)
 
 MAX_BODY = max(MAX_BYTES.values()) + 1_000_000
 app = FastAPI(title="E-TALE 2.0 API", docs_url="/docs" if config.APP_ENV == "local" else None, redoc_url=None,
               openapi_url="/openapi.json" if config.APP_ENV == "local" else None)
 for module in (auth, mfa, reset, students, organizations, users, classes, logs, levels, settings, branding, transfers,
                profiles, dashboard, plans, subscriptions, invoices, fees, tags, creators, materials, shop, shares, media,
-               questions, assessments, attempts):
+               questions, assessments, attempts, adaptive, learn, teaching, rubrics, notices, reports):
     app.include_router(module.router)
 
 

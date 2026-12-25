@@ -41,9 +41,19 @@ def visibility(db: Session, ctx: Ctx):
     return or_(*conditions) if conditions else false()
 
 
+def known(db: Session, ctx: Ctx, schools, user_id: uuid.UUID) -> bool:
+    """Apakah log orang ini boleh diminta: dirinya, orang di sekolah dalam cakupan, atau siswa yang ditugaskan."""
+    if user_id == ctx.user.id:
+        return True
+    wide = any(r.role in ("foundation", "principal", "school_admin") for r in ctx.roles)
+    if wide and db.scalar(select(UserRole.user_id).where(UserRole.user_id == user_id, UserRole.school_id.in_(schools)).limit(1)):
+        return True
+    return ctx.has("teacher") and bool(db.scalar(select(User.id).where(User.id == user_id, User.id.in_(assigned_students(ctx.user.id, ctx.school_id)))))
+
+
 @router.get("/logs")
 def read_logs(request: Request, date_from: date | None = None, date_to: date | None = None,
-              school_id: uuid.UUID | None = None, user: str = "", role: str = "", action: str = "", page: int = 1, size: int = 20,
+              school_id: uuid.UUID | None = None, user_id: uuid.UUID | None = None, user: str = "", role: str = "", action: str = "", page: int = 1, size: int = 20,
               ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
     schools = scope(db, ctx, "activity_log", "R")
     if schools is None:
@@ -59,6 +69,10 @@ def read_logs(request: Request, date_from: date | None = None, date_to: date | N
         conditions.append(AuditLog.time < datetime.combine(date_to, time.min, WIB) + timedelta(days=1))
     if school_id:
         conditions.append(AuditLog.school_id == school_id)
+    if user_id:
+        if schools != ALL and not known(db, ctx, schools, user_id):  # AC-LOG-02: ditolak dan dicatat
+            deny(db, request, ctx, "read_logs", target=user_id)
+        conditions.append((AuditLog.actor_id == user_id) | (AuditLog.target_id == user_id))
     if role:
         conditions.append(AuditLog.actor_role.contains(role, autoescape=True))
     if action:
