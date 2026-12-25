@@ -177,7 +177,8 @@ def test_settings_defaults_and_who_may_change_what(client, other):
     signin(other, "superadmin")
     assert send(other, "PATCH", path, {"selling": "skill", "shared_teacher": "once"}).json()["selling"] == "skill"
     with SessionLocal() as db:
-        logged = db.scalars(select(AuditLog).where(AuditLog.action == "update_settings", AuditLog.result == "ok")
+        logged = db.scalars(select(AuditLog).where(AuditLog.action == "update_settings", AuditLog.result == "ok",
+                                                  AuditLog.school_id == schools["CONTOH"])  # log tes lain tidak terhapus
                             .order_by(AuditLog.time)).all()
     assert logged[0].detail["before"] == {"teacher_materials": False, "assessment_repeats": 1}
 
