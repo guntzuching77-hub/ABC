@@ -186,8 +186,10 @@ export default function Reports() {
         {kind === "month" && <select aria-label={t("thisMonth")} value={month.slice(5)} onChange={(e) => setMonth(`${month.slice(0, 4)}-${e.target.value}`)}>
           {months.map((m) => <option key={m} value={m}>{new Date(2026, Number(m) - 1, 1).toLocaleDateString(lang, { month: "long" })}</option>)}</select>}
         <select aria-label={t("year")} value={month.slice(0, 4)} onChange={(e) => setMonth(`${e.target.value}-${month.slice(5)}`)}>{years.map((y) => <option key={y}>{y}</option>)}</select>
-        <a className="linkish" href={`/api/reports/${tab}/export?${query}&format=xlsx`}>{t("excel")}</a>
-        <a className="linkish" href={`/api/reports/${tab}/export?${query}&format=pdf`}>{t("pdf")}</a>
+        {tab && (!abroad || school) && <>
+          <a className="linkish" href={`/api/reports/${tab}/export?${query}&format=xlsx`}>{t("excel")}</a>
+          <a className="linkish" href={`/api/reports/${tab}/export?${query}&format=pdf`}>{t("pdf")}</a>
+        </>}
       </div></div>
       <Alert>{code && error(code)}</Alert>
       {data?.tab === tab && !code && <>
