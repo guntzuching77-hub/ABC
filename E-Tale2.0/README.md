@@ -182,6 +182,8 @@ Setelah memperbarui kode: `docker compose up --build`. Contoh tambahan (setelah 
 - Nilai otomatis hanya usulan sampai guru mengesahkan, tidak dipakai di bawah kelas 7, dan hanya untuk siswa yang orang tuanya menyetujui teks izin terbaru.
 - Layanan `jobs` mengirim pengingat, email, dan WhatsApp, menilai otomatis, serta mengarsipkan log dan siswa keluar yang lebih tua dari 5 tahun.
 - Di laptop, email dan WhatsApp tidak terkirim; isinya ada di `docker compose exec api cat /data/outbox.log`.
+- Untuk mencoba layanan asli dari laptop, isi kuncinya di file `.env` (nama isian sama dengan `ops/env.production.example`), jalankan ulang
+  `docker compose up -d`, lalu `docker compose exec api python -m scripts.check_services`. Jangan pernah menyimpan `.env` di GitHub.
 
 ## Tanpa Docker
 

@@ -42,8 +42,10 @@ export function inkOn(color: string): string {
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
   const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return 1.05 / (light + 0.05) >= (light + 0.05) / 0.0675 ? "#ffffff" : "#0d2440";
+  const white = 1.05 / (light + 0.05), navy = (light + 0.05) / 0.0675;
+  if (Math.max(white, navy) < 4.5) return "#000000"; // warna sedang seperti abu-abu: hanya hitam yang cukup jelas
+  return white >= navy ? "#ffffff" : "#0d2440";
 }
 
 export const brandStyle = (color?: string | null) =>
-  (color ? { "--brand": color, "--brand-ink": inkOn(color) } : undefined) as React.CSSProperties | undefined;
+  (color ? { "--brand": color, "--brand-ink": inkOn(color), "--brand-glow": inkOn(color) === "#000000" ? "#ffffff" : inkOn(color) } : undefined) as React.CSSProperties | undefined;

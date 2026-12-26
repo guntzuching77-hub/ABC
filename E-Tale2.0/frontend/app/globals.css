@@ -95,7 +95,7 @@ input[type="file"] { max-width: 100%; font-family: inherit; }
   padding: 6px 4px max(6px, env(safe-area-inset-bottom)); }
 .nav a { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px;
   border-radius: 8px; color: var(--brand-ink, #c9d8ea); font-size: 11px; font-weight: 700; text-align: center; text-decoration: none; }
-.nav a[aria-current="page"] { background: color-mix(in srgb, var(--brand-ink, #fff) 18%, transparent); color: var(--brand-ink, #fff); }
+.nav a[aria-current="page"] { background: color-mix(in srgb, var(--brand-glow, #fff) 18%, transparent); color: var(--brand-ink, #fff); }
 .nav .last, .nav .group, .nav .logout { display: none; }
 .app main { max-width: none; padding-bottom: 96px; justify-content: flex-start; min-width: 0; }
 .app .intro h1 { font-size: 26px; font-weight: 800; }
@@ -115,7 +115,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
   color: var(--soft); font-size: 12px; font-weight: 800; text-transform: uppercase; }
 .data th button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; cursor: pointer; }
 .data th[aria-sort] button { color: var(--blue); }
-.data td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.data td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: break-word; }
+.data td strong, .data td .stamp { overflow-wrap: anywhere; }
 .data .mono { white-space: nowrap; }
 .data .actions { margin: -8px 0 0; flex-wrap: nowrap; }
 .data .linkish { min-height: 36px; padding: 0 8px; white-space: nowrap; }
@@ -147,7 +148,7 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
   .side .brand circle { fill: var(--brand, #224a78); }
   .nav { position: static; flex: 1; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 0; background: none; }
   .nav a { flex: none; flex-direction: row; gap: 12px; padding: 10px 12px; font-size: 14px; text-align: left; }
-  .nav a:hover { background: color-mix(in srgb, var(--brand-ink, #fff) 10%, transparent); }
+  .nav a:hover { background: color-mix(in srgb, var(--brand-glow, #fff) 10%, transparent); }
   .nav .group { display: block; margin: 14px 0 2px; padding: 12px 12px 0; border-top: 1px solid color-mix(in srgb, var(--brand-ink, #fff) 20%, transparent);
     color: var(--brand-ink, #b4cbe4); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; }
   .nav .last { display: flex; margin-top: auto; }
@@ -244,7 +245,7 @@ a.linkish { display: inline-flex; align-items: center; }
 @media (min-width: 960px) {
   .nav .logout { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px;
     background: none; color: var(--brand-ink, #c9d8ea); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left; }
-  .nav .logout:hover { background: color-mix(in srgb, var(--brand-ink, #fff) 10%, transparent); }
+  .nav .logout:hover { background: color-mix(in srgb, var(--brand-glow, #fff) 10%, transparent); }
   .nav .logout:disabled { opacity: .6; cursor: default; }
   .side.small .nav .logout { padding-inline: 9px; }
   .side.small .nav .logout > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -74,7 +74,7 @@ def convert(kind: str, fmt: str, source: Path, folder: Path) -> tuple[Path, Path
     full, low = folder / f"full{ending}", folder / f"low{ending}"
     if kind == "image":
         try:
-            with Image.open(source) as opened:
+            with Image.open(source, formats=("JPEG", "PNG", "WEBP")) as opened:  # pembaca TIFF Pillow tidak pernah dipakai
                 picture = ImageOps.exif_transpose(opened)  # EXIF (termasuk lokasi foto) tidak ikut disimpan
                 picture = picture.convert("RGBA" if "A" in picture.getbands() or "transparency" in picture.info else "RGB")
         except Exception as error:  # Pillow melempar banyak jenis galat untuk file rusak

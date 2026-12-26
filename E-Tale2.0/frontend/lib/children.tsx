@@ -21,7 +21,7 @@ export function Children() {
     <div className="card">
       <h2>{t("myChildren")}</h2>
       <Alert>{code && error(code)}</Alert>
-      {rows.length === 0 && <p className="muted">{t("empty")}</p>}
+      {rows.length === 0 && <p className="muted">{t("noChildren")}</p>}
       {rows.map((c) => (
         <div className="org" key={c.id}>
           <strong>{c.name}</strong>

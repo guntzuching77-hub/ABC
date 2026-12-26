@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { useI18n } from "./i18n";
+import { Key, useI18n } from "./i18n";
+import { words } from "./words";
 
 export type Stamps = { created_at: string; created_by: string | null; updated_at: string; updated_by: string | null };
 export type Sort = { key: string; desc: boolean };
@@ -88,7 +89,7 @@ export function DataTable<T extends { id: string }>({ columns, rows, sort, onSor
           </tbody>
         </table>
       </div>
-      {rows.length === 0 && <p className="muted">{t("empty")}</p>}
+      {rows.length === 0 && <Nothing list={testid} />}
       <div className="pager">
         <span className="muted">{t("total")}: {total}</span>
         <select aria-label={t("perPage")} value={size} onChange={(e) => onSize(Number(e.target.value))}>
@@ -105,6 +106,13 @@ export function DataTable<T extends { id: string }>({ columns, rows, sort, onSor
 }
 
 type Listable = Partial<Stamps> & { id: string; code: string; name: string; status?: string };
+
+/** Daftar kosong: katakan apa yang membuatnya terisi. */
+export function Nothing({ list }: { list: string }) {
+  const { t } = useI18n();
+  const hint = `none_${list}`;
+  return <p className="muted">{t("empty")} {hint in words && t(hint as Key)}</p>;
+}
 
 /** Cari, filter status, urutkan, dan paging di browser untuk daftar kecil (yayasan, sekolah, kelas). */
 export function useList<T extends Listable>(rows: T[], startStatus = "active") {

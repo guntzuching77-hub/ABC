@@ -5,6 +5,7 @@ import { useI18n } from "../../lib/i18n";
 import { Badge, useDates } from "../../lib/kit";
 import { useMe } from "../../lib/session";
 import { MessageForm } from "../../lib/students";
+import { Nothing } from "../../lib/table";
 import { Alert, Shell, useAction } from "../../lib/ui";
 
 type Row = { id: string; body: string; at: string; from?: string; read_at?: string | null; to?: string | null; students?: number; read?: number };
@@ -32,7 +33,7 @@ export default function Messages() {
       {teacher && (writing ? <MessageForm onSent={(n) => { setSent(n); setWriting(false); run(load); }} onClose={() => setWriting(false)} />
         : <button type="button" className="btn small-btn" onClick={() => { setSent(0); setWriting(true); }}>{t("sendMessage")}</button>)}
       <div className="card">
-        {rows?.length === 0 && <p className="muted">{t("empty")}</p>}
+        {rows?.length === 0 && <Nothing list="message" />}
         {rows?.map((r) => (
           <article className="org" key={r.id} data-testid="message">
             <div className="line"><strong>{r.from ?? `${t("sentTo")} ${r.to ?? `${r.students} ${t("students").toLowerCase()}`}`}</strong>
