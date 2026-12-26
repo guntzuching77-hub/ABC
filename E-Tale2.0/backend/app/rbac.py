@@ -44,6 +44,8 @@ MATRIX = {
     "activity_log":   _row("R",    "R",   "R",   "R",    "R",   "-",  "-",  "R"),
     "approval":       _row("A",    "-",   "-",   "-",    "-",   "-",  "-",  "R"),
     "commission":     _row("CRUD", "R",   "R",   "R",    "-",   "-",  "-",  "R"),
+    # Di luar PRD 5.9: C=bertanya, U=menjawab dan mengelola. Pertanyaan orang lain hanya terlihat oleh Super Admin (routers/qna.py).
+    "qna":            _row("RUD",  "CR",  "CR",  "CR",   "CR",  "CR", "CR", "CR"),
 }
 
 

@@ -175,7 +175,8 @@ Setelah memperbarui kode: `docker compose up --build`. Contoh tambahan (setelah 
 | Parameter, rubric, prasyarat, uji kesepakatan | `superadmin@example.test` → Mesin adaptif |
 | Perkembangan anak dan izin | login orang tua → Anak saya |
 | Pemberitahuan | ikon lonceng |
-| Panduan tiap role, ID dan EN | Panduan |
+| Tutorial tiap role dengan gambar, ID dan EN (Super Admin membuka semua role) | Tutorial |
+| Pertanyaan umum per role, kirim pertanyaan, dan jawaban Super Admin | Tanya Jawab (Q&A) |
 
 - Angka mesin adaptif versi 1 berasal dari PRD 7.10. Yang tidak ada di PRD ditandai * dan perlu ditentukan ahli. Setiap perubahan menjadi versi baru;
   assessment yang sedang berjalan memakai versi lamanya.

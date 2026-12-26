@@ -1,5 +1,6 @@
 "use client";
 import { learnWords } from "./learnwords";
+import { qnaWords } from "./qnawords";
 import { words as earlier } from "./words";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -533,7 +534,7 @@ const en: typeof id = {
   e_network: "Cannot reach the server.", e_server: "Something went wrong. Try again.",
 };
 
-const words = { ...earlier, ...learnWords };
+const words = { ...earlier, ...learnWords, ...qnaWords };
 const pick = (n: 0 | 1) => Object.fromEntries(Object.entries(words).map(([k, v]) => [k, v[n]])) as Record<keyof typeof words, string>;
 const DICT = { id: { ...id, ...pick(0) }, en: { ...en, ...pick(1) } };
 

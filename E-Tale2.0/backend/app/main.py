@@ -10,7 +10,7 @@ from .db import get_db
 from .deps import fail
 from .models import School
 from .routers import (adaptive, assessments, attempts, auth, branding, classes, creators, dashboard, fees, invoices, learn, levels, logs,
-                      materials, media, mfa, notices, organizations, plans, profiles, questions, reports, reset, rubrics,
+                      materials, media, mfa, notices, organizations, plans, profiles, qna, questions, reports, reset, rubrics,
                       settings, shares, shop, students, subscriptions, tags, teaching, transfers, users)
 
 MAX_BODY = max(MAX_BYTES.values()) + 1_000_000
@@ -18,7 +18,7 @@ app = FastAPI(title="E-TALE 2.0 API", docs_url="/docs" if config.APP_ENV == "loc
               openapi_url="/openapi.json" if config.APP_ENV == "local" else None)
 for module in (auth, mfa, reset, students, organizations, users, classes, logs, levels, settings, branding, transfers,
                profiles, dashboard, plans, subscriptions, invoices, fees, tags, creators, materials, shop, shares, media,
-               questions, assessments, attempts, adaptive, learn, teaching, rubrics, notices, reports):
+               questions, assessments, attempts, adaptive, learn, teaching, rubrics, notices, reports, qna):
     app.include_router(module.router)
 
 

@@ -3,7 +3,7 @@ export const learnWords = {
   // Menu dan judul halaman
   "my-learning": ["Belajar", "Learning"], myLearningSub: ["Materi, latihan, dan assessment untukmu.", "Materials, practice and assessments for you."],
   "learning-map": ["Peta belajar", "Learning map"], mapSub: ["Kemampuanmu di setiap bagian bahasa Inggris.", "Your ability in every part of English."],
-  help: ["Panduan", "Guide"], helpSub: ["Cara memakai E-TALE sesuai peranmu.", "How to use E-TALE in your role."], print: ["Cetak", "Print"],
+  print: ["Cetak", "Print"],
   messages: ["Pesan", "Messages"], messagesSub: ["Pesan guru ke siswa.", "Messages from teachers to students."],
   notifications: ["Pemberitahuan", "Notifications"], notificationsSub: ["Tugas, tenggat, dan hasil belajar.", "Tasks, deadlines and learning results."],
   teaching: ["Pantauan siswa", "Student monitoring"], teachingSub: ["Perkembangan kelas dan tiap siswa.", "Progress per class and per student."],

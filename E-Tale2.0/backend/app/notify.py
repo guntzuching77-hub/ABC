@@ -35,6 +35,10 @@ TEXTS = {
                  "Learning activity dropped", "{student} has not opened E-TALE for {days} days."),
     "to_review": ("Jawaban menunggu penilaian", "Ada jawaban speaking atau writing yang menunggu penilaian guru.",
                   "Answers waiting for review", "Speaking or writing answers are waiting for a teacher's review."),
+    "asked": ("Pertanyaan baru", "Ada pertanyaan pengguna yang menunggu jawaban di menu Tanya Jawab.",
+              "New question", "A user's question is waiting for an answer in the Q&A menu."),
+    "answered": ("Pertanyaanmu sudah dijawab", "Buka menu Tanya Jawab di E-TALE untuk membaca jawabannya.",
+                 "Your question was answered", "Open the Q&A menu in E-TALE to read the answer."),
 }
 
 

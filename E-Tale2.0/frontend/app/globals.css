@@ -370,3 +370,20 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .steplist { margin: 0; padding-left: 22px; line-height: 1.65; }
 .steplist li { margin-bottom: 6px; }
 @media print { .side, .edge, .nav, .app header, .noprint, .tabs { display: none !important; } .app .card { box-shadow: none; break-inside: avoid; } }
+
+/* Tutorial dan Tanya Jawab */
+.nav .group { flex: none; }
+.faq { border-top: 1px solid var(--line); padding-top: 12px; }
+.faq summary { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.faq summary .badge { margin-left: 8px; }
+.faq .pre { padding: 6px 0 4px 18px; }
+.contents { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.contents .chip { display: inline-flex; align-items: center; }
+.guide { scroll-margin-top: 16px; }
+.guide .steplist { display: flex; flex-direction: column; gap: 14px; }
+.guide .steplist li { margin: 0; }
+.shot { margin: 10px 0 0; }
+.shot a { display: block; border: 1px solid #c5d2e0; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(13,36,64,.1); }
+.shot img { display: block; width: 100%; height: auto; }
+@media (max-width: 759px) { .guide .steplist { padding-left: 18px; } .shot { max-width: 340px; } }
+@media print { .shot { break-inside: avoid; max-width: 560px; } }
