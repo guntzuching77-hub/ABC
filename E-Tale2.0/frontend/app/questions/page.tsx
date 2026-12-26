@@ -57,14 +57,14 @@ function KeyFields({ kind, data, onChange }: { kind: Kind; data: Data; onChange:
   </>;
 }
 
-function Editor({ start, onSaved, onClose }: { start: Question | null; onSaved: (q: Question) => void; onClose: () => void }) {
+function Editor({ start, justSaved, onSaved, onClose }: { start: Question | null; justSaved?: boolean; onSaved: (q: Question) => void; onClose: () => void }) {
   const { t, error } = useI18n();
   const { busy, code, run } = useAction();
   const [form, setForm] = useState({ kind: start?.kind ?? "multiple_choice" as Kind, objective_id: start?.objective_id ?? "", difficulty: start?.difficulty ?? 1, points: start?.points ?? 1,
     prompt: start?.prompt ?? "", data: start?.data ?? START.multiple_choice, media_id: start?.media_id ?? null });
   const [mediaKind, setMediaKind] = useState<"image" | "audio" | "video">("audio");
   const [note, setNote] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(!!justSaved);
   const file = useRef<HTMLInputElement>(null);
   const set = (v: Partial<typeof form>) => { setForm({ ...form, ...v }); setSaved(false); };
   const fill = (prompt: string) => {
@@ -137,7 +137,7 @@ export default function Questions() {
   const [me] = useMe();
   const isSuper = !!me?.roles.some((r) => r.role === "super_admin");
   const list = usePaged<Row, Page<Row> & { can_create: boolean }>("/questions", { key: "updated", desc: true }, {}, !!me);
-  const [open, setOpen] = useState<{ row: Question | null; mode: "view" | "edit" | "reject" } | null>(null);
+  const [open, setOpen] = useState<{ row: Question | null; mode: "view" | "edit" | "reject"; fresh?: boolean } | null>(null);
   const show = (id: string, mode: "view" | "edit" | "reject") => run(async () => setOpen({ row: await get<Question>(`/questions/${id}`), mode }));
   const act = (f: () => Promise<unknown>) => run(async () => { try { await f(); } finally { await list.load(); } });
   const columns: Column<Row>[] = [
@@ -162,7 +162,7 @@ export default function Questions() {
   return (
     <Shell title={t("questions")} sub={t("questionsSub")} back={{ href: "/", label: t("back") }}>
       <Alert>{(code || list.code) && error(code || list.code)}</Alert>
-      {open?.mode === "edit" ? <Editor key={row?.id ?? "new"} start={row ?? null} onSaved={(q) => { setOpen({ row: q, mode: "edit" }); list.load().catch(() => {}); }} onClose={() => setOpen(null)} />
+      {open?.mode === "edit" ? <Editor key={row?.id ?? "new"} start={row ?? null} justSaved={open.fresh} onSaved={(q) => { setOpen({ row: q, mode: "edit", fresh: !row }); list.load().catch(() => {}); }} onClose={() => setOpen(null)} />
         : open?.mode === "reject" && row ? <ReasonForm title={`${t("reject")}: ${row.code}`} onClose={() => setOpen(null)} onSend={async (reason) => { await post(`/questions/${row.id}/reject`, { reason }); setOpen(null); await list.load(); }} />
         : row ? <Preview row={row} onClose={() => setOpen(null)} />
         : (

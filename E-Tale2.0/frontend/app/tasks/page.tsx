@@ -44,7 +44,7 @@ export default function Tasks() {
       {open && <div className="card wide"><h2>{open.name}</h2>
         <p className="muted">{t("givenTo")} {open.class ?? `${open.students} ${t("students").toLowerCase()}`} · {t("dueOn")}: {day(open.due_on)}</p>
         {open.note && <p className="pre">{open.note}</p>}
-        <div className="scroll"><table className="data"><thead><tr>{[t("student"), t("h_status"), t("openedAt"), t("completedAt"), t("dueOn")].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>
+        <div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}><table className="data"><thead><tr>{[t("student"), t("h_status"), t("openedAt"), t("completedAt"), t("dueOn")].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>
           {open.items.map((i) => <tr key={i.id}><td data-label={t("student")}>{i.student}</td>
             <td data-label={t("h_status")}><Badge kind={i.status === "done" ? "active" : i.status === "open" ? "pending" : "cancelled"}>{t(`si_${i.status}`)}</Badge>{i.late && <> <Badge kind="overdue">{t("late")}</Badge></>}</td>
             <td data-label={t("openedAt")}>{time(i.opened_at)}</td><td data-label={t("completedAt")}>{time(i.completed_at)}</td>

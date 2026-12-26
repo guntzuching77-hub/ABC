@@ -65,6 +65,7 @@ WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
 WHATSAPP_PHONE_ID = os.getenv("WHATSAPP_PHONE_ID", "")
 WHATSAPP_TEMPLATE = os.getenv("WHATSAPP_TEMPLATE", "etale_notifikasi")
 WHATSAPP_VERSION = os.getenv("WHATSAPP_VERSION", "v26.0")
+WHATSAPP_URL = os.getenv("WHATSAPP_URL", "https://graph.facebook.com").rstrip("/")  # diganti hanya untuk pengujian
 WHATSAPP_READY = bool(WHATSAPP_TOKEN and WHATSAPP_PHONE_ID) or APP_ENV == "local"
 
 # Penilaian otomatis (RUB-02, RUB-03). Kosong = semua essay dan rekaman dinilai guru.

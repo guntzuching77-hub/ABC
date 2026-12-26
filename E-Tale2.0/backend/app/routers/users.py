@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import billing, security
 from ..db import get_db
 from ..deps import audit, fail, require_csrf, revoke_sessions
-from ..excel import MAX_IMPORT_BYTES, open_book, table as sheet_table
+from ..excel import MAX_IMPORT_BYTES, open_book, table as sheet_table, workbook
 from ..models import (CONSENT_VERSION, ClassStudent, ClassTeacher, Consent, Foundation, ParentChild, School, SchoolClass, User, UserRole,
                       now, touch, SCHOOL_ROLES)
 from ..rbac import ALL, Ctx, context, deny, scope, usable_foundation, usable_school
@@ -395,6 +395,18 @@ def set_consent(student_id: uuid.UUID, data: ConsentInput, request: Request, ctx
 
 
 # --- USR-06: import Excel ---
+@router.get("/users/import/template")
+def import_template(request: Request, ctx: Ctx = Depends(context), db: Session = Depends(get_db)):
+    """Contoh file. Lembar pertama sengaja kosong supaya baris contoh tidak ikut terdaftar."""
+    if scope(db, ctx, "users", "C") is None:
+        deny(db, request, ctx, "import_users")
+    header = ["nama", "role", "email", "hp"]
+    roles = {"school_admin": "Admin sekolah", "principal": "Kepala sekolah", "teacher": "Guru", "student": "Siswa", "parent": "Orang tua"}
+    return workbook([("Isi di sini", header, []),
+                     ("Contoh", header, [["Budi Contoh", "student", "budi@sekolah.sch.id", ""], ["Ibu Sari Contoh", "teacher", "", "081200000001"]]),
+                     ("Isi kolom role", ["role", "artinya"], [[k, roles[k]] for k in SCHOOL_ROLES if k in grantable(ctx, "C")])], "contoh-import-user.xlsx")
+
+
 @router.post("/users/import", dependencies=[Depends(require_csrf)])
 def import_users(school_id: uuid.UUID, file: UploadFile, request: Request, ctx: Ctx = Depends(context),
                  db: Session = Depends(get_db)):

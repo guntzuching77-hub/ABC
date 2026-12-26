@@ -19,7 +19,7 @@ export const words = {
   // Umum
   reason: ["Alasan", "Reason"], kind: ["Jenis", "Type"], allKinds: ["Semua jenis", "All types"], amount: ["Jumlah", "Amount"], count: ["Banyaknya", "Count"], item: ["Rincian", "Item"],
   month: ["Bulan", "Month"], monthly: ["Bulanan", "Monthly"], yearly: ["Tahunan", "Yearly"], until: ["sampai", "until"], price: ["Harga", "Price"], owner: ["Pemilik", "Owner"], allOwners: ["Semua pemilik", "All owners"],
-  open: ["Buka", "Open"], later: ["Nanti saja", "Later"], print: ["Cetak", "Print"], savedNow: ["Tersimpan.", "Saved."], tryAgain: ["Coba lagi", "Try again"], title: ["Judul", "Title"],
+  open: ["Buka", "Open"], later: ["Nanti saja", "Later"], print: ["Cetak", "Print"], tableArea: ["Tabel, bisa digeser", "Table, scrollable"], savedNow: ["Tersimpan.", "Saved."], tryAgain: ["Coba lagi", "Try again"], title: ["Judul", "Title"],
   descriptionOpt: ["Keterangan (boleh kosong)", "Description (optional)"], source: ["Sumber", "Source"], allSources: ["Semua sumber", "All sources"], validity: ["Masa berlaku", "Validity"],
   validFrom: ["Berlaku mulai", "Valid from"], validTo: ["Berlaku sampai", "Valid until"], moveUp: ["Naikkan", "Move up"], moveDown: ["Turunkan", "Move down"], preview: ["Lihat hasil", "Preview"],
   sk_listening: ["Listening", "Listening"], sk_speaking: ["Speaking", "Speaking"], sk_reading: ["Reading", "Reading"], sk_writing: ["Writing", "Writing"], sk_grammar: ["Grammar", "Grammar"], sk_vocabulary: ["Vocabulary", "Vocabulary"],

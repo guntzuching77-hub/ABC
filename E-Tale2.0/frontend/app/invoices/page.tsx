@@ -32,7 +32,7 @@ function RunForm({ onDone, onClose }: { onDone: () => Promise<void>; onClose: ()
       <p className="muted">{t("issueHint")}</p>
       {result && <>
         <p className="ok" role="status">{result.preview ? t("willIssue") : t("issued")}: {result.created} {t("invoicesUnit")}, {money(result.total)}</p>
-        <div className="scroll"><table className="data">
+        <div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}><table className="data">
           <thead><tr><th>{t("invoiceFor")}</th><th>{t("kind")}</th><th>{t("count")}</th><th>{t("total")}</th><th>{t("h_status")}</th></tr></thead>
           <tbody>{result.rows.map((r, n) => (
             <tr key={n}><td data-label={t("invoiceFor")}>{r.holder}</td><td data-label={t("kind")}>{t(`inv_${r.kind}` as Key)}</td><td data-label={t("count")}>{r.count}</td>
@@ -74,7 +74,7 @@ function Detail({ row, isSuper, onChange, onClose }: { row: Invoice; isSuper: bo
         {row.paid_at && <div><dt>{t("paidAt")}</dt><dd>{day(row.paid_at)}</dd></div>}
         {row.void_reason && <div><dt>{t("reason")}</dt><dd>{row.void_reason}</dd></div>}
       </dl>
-      <div className="scroll"><table className="data">
+      <div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}><table className="data">
         <thead><tr><th>{t("item")}</th><th>{t("quantity")}</th><th>{t("activeDays")}</th><th className="num">{t("unitPrice")}</th><th className="num">{t("amount")}</th></tr></thead>
         <tbody>{row.items.map((i, n) => (
           <tr key={n}>

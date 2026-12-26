@@ -72,7 +72,7 @@ export default function Teaching() {
       {data && <>
         <dl className="stats">
           <div className="stat"><dt>{t("students")}</dt><dd>{data.students.length}</dd></div>
-          <div className="stat"><dt>{t("waitingReview")}</dt><dd>{data.to_review}</dd>{teacher && data.to_review > 0 && <Link href="/reviews">{t("reviews")}</Link>}</div>
+          <div className="stat"><dt>{t("waitingReview")}</dt><dd>{data.to_review}</dd>{teacher && data.to_review > 0 && <dd className="note"><Link href="/reviews">{t("reviews")}</Link></dd>}</div>
           <div className="stat"><dt>{t("lateMaterials")}</dt><dd>{data.late}</dd></div>
           <div className="stat"><dt>{t("inactiveStudents")}</dt><dd>{data.inactive}</dd></div>
         </dl>

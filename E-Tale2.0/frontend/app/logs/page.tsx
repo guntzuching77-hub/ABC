@@ -66,7 +66,7 @@ export default function Logs() {
       </div>
       <div className="card">
         {data?.items.length === 0 && <p className="muted">{t("empty")}</p>}
-        <div className="scroll">
+        <div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}>
           <table className="data">
             <thead><tr>{[t("h_time"), t("h_user"), t("role"), t("school"), t("activity"), t("h_object"), t("h_result")].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>

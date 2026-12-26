@@ -195,7 +195,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 .stat { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
 .stat dt { color: var(--soft); font-size: 13px; font-weight: 700; }
 .stat dd { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.1; }
-.stat small { color: var(--soft); font-size: 12px; }
+.stat small, .stat .note { color: var(--soft); font-size: 12px; }
+.stat .note { font-weight: 400; line-height: 1.4; }
 .badge.pending { background: #fff1bd; color: #7a5300; }
 .badge.rejected, .badge.cancelled { background: #edf1f5; color: #47607d; }
 .agreed { color: #14532d !important; }

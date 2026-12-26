@@ -2,7 +2,7 @@
 import io
 import uuid
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 
 from app.db import SessionLocal
@@ -176,6 +176,19 @@ def upload(client, rows, code="CONTOH"):
     token = client.get("/auth/csrf").json()["csrf_token"]
     return client.post(f"/users/import?school_id={school(code)}", files={"file": ("a.xlsx", buffer.getvalue())},
                        headers={"x-csrf-token": token})
+
+
+def test_import_template_can_be_uploaded(client, users):
+    signin(client, "admin")
+    got = client.get("/users/import/template")
+    book = load_workbook(io.BytesIO(got.content))
+    assert [c.value for c in book.worksheets[0][1]] == ["nama", "role", "email", "hp"] and book.worksheets[0].max_row == 1
+    assert "student" in [c.value for c in book.worksheets[2]["A"]] and "foundation" not in [c.value for c in book.worksheets[2]["A"]]
+    done = client.post(f"/users/import?school_id={school()}", files={"file": ("a.xlsx", got.content)},
+                       headers={"x-csrf-token": client.get("/auth/csrf").json()["csrf_token"]})
+    assert done.status_code == 200 and done.json() == {"created": [], "errors": []}
+    signin(client, "student")
+    assert client.get("/users/import/template").status_code == 403
 
 
 def test_import_excel(client):

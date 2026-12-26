@@ -112,7 +112,7 @@ export default function Users() {
         <IconButton icon={r.status === "active" ? "off" : "on"} tip={r.status === "active" ? t("deactivate") : t("activate")} name={r.name}
           disabled={busy} onClick={() => {
             if (r.status === "inactive" || window.confirm(`${r.name}: ${t("deactivate")}?`))
-              act(() => patch(`/users/${r.id}`, { status: r.status === "active" ? "inactive" : "active" }));
+              act(async () => { await patch(`/users/${r.id}`, { status: r.status === "active" ? "inactive" : "active" }); setNote(`${r.code}: ${t("savedNow")}`); });
           }} />
         {r.in_use === false && (
           <IconButton icon="trash" tip={t("del")} name={r.name} danger disabled={busy} onClick={() => {
@@ -133,7 +133,7 @@ export default function Users() {
         <div className="card form">
           <h2>{t("edit")}: {u.code}</h2>
           <div className="panel">
-                <form onSubmit={(e) => { e.preventDefault(); act(async () => { await patch(`/users/${u.id}`, { name: edit.name }); setEdit(null); }); }}>
+                <form onSubmit={(e) => { e.preventDefault(); act(async () => { await patch(`/users/${u.id}`, { name: edit.name }); setEdit(null); setNote(`${u.code}: ${t("savedNow")}`); window.scrollTo({ top: 0 }); }); }}>
                   <Field label={t("name")} minLength={2} maxLength={120} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
                   <button className="linkish">{t("saveChanges")}</button>
                 </form>
@@ -242,7 +242,7 @@ export default function Users() {
           if (file) act(async () => setImported(await upload<Imported>(`/users/import?school_id=${school}`, file)));
         }}>
           <h2>{t("import_")}</h2>
-          <p className="muted">{t("importHint")}</p>
+          <p className="muted">{t("importHint")} <a href="/api/users/import/template" download>{t("importTemplate")}</a></p>
           <select aria-label={t("school")} value={school} onChange={(e) => setForm({ ...form, school_id: e.target.value })}>
             {openSchools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>

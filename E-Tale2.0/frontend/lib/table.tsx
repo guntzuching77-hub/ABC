@@ -64,7 +64,7 @@ export function DataTable<T extends { id: string }>({ columns, rows, sort, onSor
   const pages = Math.max(1, Math.ceil(total / size));
   return (
     <>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}>
         <table className="data">
           <thead>
             <tr>

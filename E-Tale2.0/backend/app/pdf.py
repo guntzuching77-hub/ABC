@@ -35,8 +35,15 @@ def shown(value) -> str:
 
 
 def widths(header: list[str], rows: list[list], room: float) -> list[float]:
-    longest = [min(max([len(h), *(len(shown(r[n])) for r in rows[:200])]), 40) + 3 for n, h in enumerate(header)]
-    return [room * n / sum(longest) for n in longest]
+    """Kolom selebar kata terpanjangnya dulu supaya kata tidak terpotong; sisa lebar dibagi menurut panjang isinya."""
+    pad = 13  # jarak kiri dan kanan sel
+    texts = [[shown(r[n]) for r in rows[:200]] for n in range(len(header))]
+    least = [min(max([pdfmetrics.stringWidth(w, BOLD, 7) for w in h.split()] + [pdfmetrics.stringWidth(w, FONT, 7) for x in texts[n] for w in x.split()]
+                     + [0]) + pad, room / 4) for n, h in enumerate(header)]
+    if sum(least) >= room:
+        return [room * n / sum(least) for n in least]
+    longest = [min(max([len(h), *map(len, texts[n])]), 40) for n, h in enumerate(header)]
+    return [least[n] + (room - sum(least)) * longest[n] / sum(longest) for n in range(len(header))]
 
 
 def pdf(title: str, sheets: list[tuple[str, list[str], list[list]]], filename: str) -> Response:

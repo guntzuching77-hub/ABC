@@ -57,11 +57,12 @@ def by_skill(column, where: list, *more):
 
 
 def skill_averages(db: Session, column, where: list) -> dict:
-    """{kunci: {skill: rata-rata}}"""
+    """{kunci: {skill: rata-rata}}. Tiap siswa dihitung sekali, supaya angka sekolah, kelas, dan tren selalu sama."""
+    student = by_skill(column.label("group"), where, Attempt.student_id).subquery()
+    group, skill, _, average, _ = student.c
     result: dict = {}
-    for key, skill, average, _ in db.execute(by_skill(column, where)):
-        if average is not None:
-            result.setdefault(key, {})[skill] = round(average, 1)
+    for key, name, value in db.execute(select(group, skill, func.avg(average)).where(average.is_not(None)).group_by(group, skill)):
+        result.setdefault(key, {})[name] = round(value, 1)
     return result
 
 
@@ -70,10 +71,7 @@ def trend(db: Session, where: list, until: Period, months: int = 6) -> list[dict
     first = clock.add_months(clock.month_start(until.last), 1 - months)
     start = Period("", first, until.last)
     month = func.to_char(func.timezone("Asia/Jakarta", Attempt.submitted_at), "YYYY-MM")
-    found: dict = {}
-    for name, skill, average, _ in db.execute(by_skill(month, [start.holds(Attempt.submitted_at), *where])):
-        if average is not None:
-            found.setdefault(name, {})[skill] = round(average, 1)
+    found = skill_averages(db, month, [start.holds(Attempt.submitted_at), *where])
     names = [clock.add_months(first, n).strftime("%Y-%m") for n in range(months)]
     return [{"month": n, "scores": {s: found.get(n, {}).get(s) for s in SKILLS}} for n in names]
 
@@ -242,10 +240,16 @@ def platform_report(db: Session, when: Period) -> dict:
     schools = list(db.scalars(select(School).where(School.status == "active").order_by(School.name)))
     ids = [s.id for s in schools]
     rows = compare_schools(db, schools, when)
-    # MRR: nilai tagihan langganan yang periodenya mencakup hari ini, dibagi jumlah bulannya, ditambah lisensi bulanan.
+    # MRR: tagihan terbaru tiap langganan yang masih aktif, dibagi jumlah bulannya, ditambah lisensi bulanan. Tagihan bulanan
+    # baru terbit setelah bulannya selesai, jadi yang dihitung adalah tagihan yang mencakup akhir bulan lalu atau sesudahnya.
     recurring = 0.0
-    for kind, first, last, total in db.execute(select(Invoice.kind, Invoice.period_start, Invoice.period_end, Invoice.total).where(
-            Invoice.kind.in_(("subscription", "license")), Invoice.status != "void", Invoice.period_start <= today, Invoice.period_end >= today)):
+    recent = (select(Invoice.period_start, Invoice.period_end, Invoice.total).distinct(Invoice.kind, Invoice.subscription_id, Invoice.school_id)
+              .outerjoin(Subscription, Subscription.id == Invoice.subscription_id)
+              .where(Invoice.kind.in_(("subscription", "license")), Invoice.status != "void", Invoice.period_start <= today,
+                     Invoice.period_end >= clock.month_start(today) - timedelta(days=1),
+                     or_(Invoice.subscription_id.is_(None), Subscription.status == "active"))
+              .order_by(Invoice.kind, Invoice.subscription_id, Invoice.school_id, Invoice.period_start.desc()))
+    for first, last, total in db.execute(recent):
         months = max((last.year - first.year) * 12 + last.month - first.month + 1, 1)
         recurring += total / months
     # Perpanjangan: langganan yang aktif sejak sebelum periode dan masih aktif sampai akhirnya.

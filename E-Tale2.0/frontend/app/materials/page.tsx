@@ -18,7 +18,7 @@ export default function Materials() {
   const [me] = useMe();
   const is = (role: string) => !!me?.roles.some((r) => r.role === role);
   const list = usePaged<MaterialRow, Page<MaterialRow> & { can_create: boolean }>("/materials", { key: "updated", desc: true }, { active: "active" }, !!me);
-  const [open, setOpen] = useState<{ row: Material | null; mode: "view" | "edit" | "reject" | "share" } | null>(null);
+  const [open, setOpen] = useState<{ row: Material | null; mode: "view" | "edit" | "reject" | "share"; fresh?: boolean } | null>(null);
   const [school, setSchool] = useState("");
   const [told, setTold] = useState("");
   const show = (id: string, mode: "view" | "edit" | "reject" | "share") => run(async () => setOpen({ row: await get<Material>(`/materials/${id}`), mode }));
@@ -61,8 +61,8 @@ export default function Materials() {
     <Shell title={t("materials")} sub={t("materialsSub")} back={{ href: "/", label: t("back") }}>
       <Alert>{(code || list.code) && error(code || list.code)}</Alert>
       {told && <p className="ok" role="status">{told}</p>}
-      {open?.mode === "edit" ? <MaterialEditor key={row?.id ?? "new"} start={row ?? null} priced={is("material_creator") && (!row || row.owner === "creator")}
-          onSaved={(saved) => { setOpen({ row: saved, mode: "edit" }); list.load().catch(() => {}); }} onClose={() => setOpen(null)} />
+      {open?.mode === "edit" ? <MaterialEditor key={row?.id ?? "new"} start={row ?? null} justSaved={open.fresh} priced={is("material_creator") && (!row || row.owner === "creator")}
+          onSaved={(saved) => { setOpen({ row: saved, mode: "edit", fresh: !row }); list.load().catch(() => {}); }} onClose={() => setOpen(null)} />
         : open?.mode === "reject" && row ? <ReasonForm title={`${t("reject")}: ${row.name}`} onClose={() => setOpen(null)}
             onSend={async (reason) => { await post(`/materials/${row.id}/reject`, { reason }); setOpen(null); await list.load(); }} />
         : open?.mode === "share" && row ? (

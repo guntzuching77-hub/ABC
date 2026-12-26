@@ -92,7 +92,7 @@ export default function Subscriptions() {
             <div><dt>{t("quota")}</dt><dd>{seen.quota ?? t("unlimited")}</dd></div>
             <div><dt>{t("studentsPaidBy")}</dt><dd>{t(seen.students_paid_by === "parent" ? "paidByParent" : "paidByHolder")}</dd></div>
           </dl>
-          <div className="scroll"><table className="data">
+          <div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}><table className="data">
             <thead><tr><th>{t("school")}</th>{["principal", "school_admin", "teacher", "student", "parent"].map((r) => <th key={r}>{t(`role_${r}` as Key)}</th>)}<th>{t("total")}</th></tr></thead>
             <tbody>
               {seen.usage.schools.map((s) => <tr key={s.id}><td data-label={t("school")}>{s.name}</td>

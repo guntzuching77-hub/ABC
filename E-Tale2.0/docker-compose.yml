@@ -22,6 +22,20 @@ services:
       SECRET_KEY_FILE: /data/secret_key
       OUTBOX_FILE: /data/outbox.log
       MEDIA_DIR: /data/media
+      # Boleh kosong. Isi di file .env untuk mencoba layanan luar dari laptop; kosong = email dan WhatsApp ditulis ke outbox.log.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@etale.local}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_TEMPLATE: ${WHATSAPP_TEMPLATE:-etale_notifikasi}
+      WRITING_PROVIDER: ${WRITING_PROVIDER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SPEAKING_PROVIDER: ${SPEAKING_PROVIDER:-}
+      AZURE_SPEECH_ENDPOINT: ${AZURE_SPEECH_ENDPOINT:-}
+      AZURE_SPEECH_KEY: ${AZURE_SPEECH_KEY:-}
     volumes: [api-data:/data]
     ports: ["127.0.0.1:8000:8000"]
     depends_on:

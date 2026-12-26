@@ -54,13 +54,13 @@ function useColumns() {
 function TrendTable({ rows }: { rows: Trend }) {
   const { t } = useI18n();
   const { month } = useDates();
-  return <div className="card"><h2>{t("trend6")}</h2><div className="scroll"><table className="data">
+  return <div className="card"><h2>{t("trend6")}</h2><div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}><table className="data">
     <thead><tr><th>{t("period")}</th>{SKILLS.map((s) => <th key={s}>{t(`sk_${s}`)}</th>)}</tr></thead>
     <tbody>{rows.map((r) => <tr key={r.month}><td data-label={t("period")}>{month(`${r.month}-01`)}</td>{SKILLS.map((s) => <td key={s} data-label={t(`sk_${s}`)}>{r.scores[s] ?? "–"}</td>)}</tr>)}</tbody></table></div></div>;
 }
 
 const Stats = ({ items }: { items: (readonly [string, React.ReactNode, string?])[] }) => (
-  <dl className="stats">{items.map(([k, v, note]) => <div className="stat" key={k}><dt>{k}</dt><dd>{v}</dd>{note && <small>{note}</small>}</div>)}</dl>
+  <dl className="stats">{items.map(([k, v, note]) => <div className="stat" key={k}><dt>{k}</dt><dd>{v}</dd>{note && <dd className="note">{note}</dd>}</div>)}</dl>
 );
 
 function Materials({ rows }: { rows: Used }) {

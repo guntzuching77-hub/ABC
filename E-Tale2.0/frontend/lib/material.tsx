@@ -38,14 +38,14 @@ export function MaterialView({ row, children }: { row: Material; children?: Reac
 }
 
 /** MAT-01: editor materi. Media diunggah setelah draf pertama tersimpan, karena menempel pada materinya. */
-export function MaterialEditor({ start, priced, onSaved, onClose }: { start: Material | null; priced: boolean; onSaved: (row: Material) => void; onClose: () => void }) {
+export function MaterialEditor({ start, priced, justSaved, onSaved, onClose }: { start: Material | null; priced: boolean; justSaved?: boolean; onSaved: (row: Material) => void; onClose: () => void }) {
   const { t, error } = useI18n();
   const { busy, code, run } = useAction();
   const v = start?.shown;
   const [form, setForm] = useState({ title: v?.title ?? "", summary: v?.summary ?? "", objective_id: v?.objective_id ?? "", difficulty: v?.difficulty ?? 1, price: String(v?.price ?? 0) });
   const [blocks, setBlocks] = useState<Block[]>(v?.content ?? [{ type: "text", text: "" }]);
   const [preview, setPreview] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(!!justSaved);
   const [uploading, setUploading] = useState("");
   const pick = useRef<HTMLInputElement>(null);
   const wanted = useRef<Media>("image");

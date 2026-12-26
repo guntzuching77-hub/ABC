@@ -12,7 +12,7 @@ from .content_helpers import objective, ok
 from .learning_helpers import bank, logged, material
 from .test_rbac import ids, send, signin
 from .test_sprint10 import answers, assessment, begin, put, right, section
-from .test_sprint6 import backdate, plan, subscribe
+from .test_sprint6 import backdate, plan, run, subscribe
 
 
 @pytest.fixture
@@ -112,6 +112,38 @@ def test_money_and_platform_numbers(client, busy):
         assert private not in str(page)
     assert "Ringkasan" in sheets(client.get("/reports/platform/export"))
     assert client.get("/reports/platform/export?format=pdf").content[:5] == b"%PDF-"
+
+
+def test_monthly_subscription_counts_as_recurring(client, busy):
+    """Tagihan bulanan terbit setelah bulannya selesai, tetapi tetap pendapatan berulang selama langganannya aktif."""
+    from datetime import timedelta
+    before = clock.month_start(clock.today()) - timedelta(days=1)
+    backdate(clock.month_start(before))
+    signin(client, "superadmin")
+    row = subscribe(client, plan(client), foundation_id=ids()[1]["CONTOH"], start=str(clock.month_start(before)))
+    run(client, before.strftime("%Y-%m"))
+    worth = sum(i["total"] for i in ok(client.get("/invoices"))["items"] if i["kind"] == "subscription")
+    assert worth > 0 and ok(client.get("/reports/platform"))["mrr"] == worth
+    ok(send(client, "POST", f"/subscriptions/{row['id']}/end"))
+    assert ok(client.get("/reports/platform"))["mrr"] == 0
+
+
+def test_school_class_and_trend_show_the_same_average(client, other, third, busy):
+    """Siswa yang mengerjakan lebih banyak assessment tidak dihitung lebih berat di tren."""
+    signin(other, "teacher")
+    page = ok(other.get("/reports/school"))
+    assert page["trend"][-1]["scores"] == page["summary"]["scores"]
+
+
+def test_pdf_columns_keep_words_whole():
+    from reportlab.pdfbase import pdfmetrics
+
+    from app.pdf import BOLD, widths
+    header = ["Siswa", "Assessment", "Subkompetensi dikuasai", "Terlambat"]
+    got = widths(header, [[9, 14, 0, 0]], 700)
+    assert abs(sum(got) - 700) < 0.01
+    for h, w in zip(header, got):
+        assert max(pdfmetrics.stringWidth(x, BOLD, 7) for x in h.split()) < w - 12
 
 
 def test_operations_for_school_admin(client, busy):

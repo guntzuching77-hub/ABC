@@ -60,6 +60,7 @@ export default function Home() {
     <Shell title={`${t("hello")}, ${me.name}`} sub={[roleNames, school?.name].filter(Boolean).join(" · ")}
 >
       <Alert>{code && error(code)}</Alert>
+      {me.roles.length === 0 && <div className="card"><h2>{t("accessOff")}</h2><p>{t("accessOffNote")}</p></div>}
       {me.schools.length > 1 && (
         <label className="field">{t("switchSchool")}
           <select value={me.active_school_id ?? ""} disabled={busy} onChange={(e) => {

@@ -110,14 +110,15 @@ def judge(answer: Answer, rubric: dict, media: Media | None) -> tuple[str, dict,
 
 def run(db: Session, limit: int = 20) -> dict:
     """Dipanggil app.jobs. Satu jawaban per transaksi; layanan dipanggil tanpa menahan kunci database."""
-    count = {"scored": 0, "failed": 0}
+    count, seen = {"scored": 0, "failed": 0}, []  # yang gagal dicoba lagi pada putaran berikutnya, bukan saat itu juga
     for _ in range(limit):
-        row = db.scalar(select(RubricScore).where(RubricScore.status == "queued").order_by(RubricScore.tries, RubricScore.created_at)
+        row = db.scalar(select(RubricScore).where(RubricScore.status == "queued", RubricScore.id.not_in(seen)).order_by(RubricScore.tries, RubricScore.created_at)
                         .limit(1).with_for_update(skip_locked=True))
         if not row:
             break
         row.tries += 1
         row_id, tries = row.id, row.tries
+        seen.append(row_id)
         answer = db.get(Answer, (row.attempt_id, row.position))
         rubric = db.get(ConfigVersion, row.config_id).values
         media = db.get(Media, uuid.UUID(answer.response["media_id"])) if answer.snapshot["kind"] == "recording" else None

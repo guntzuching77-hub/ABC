@@ -51,11 +51,27 @@ Nilai dan riwayat belajar dari sistem lama belum didukung karena bentuk datanya 
 
 ## Layanan luar (boleh dikosongkan)
 
+Setelah mengisi kunci di `.env.production` dan memasang ulang, periksa semuanya sekaligus. Kuncinya tidak ditampilkan:
+
+    ops/services.sh                                          # memeriksa tanpa mengirim pesan
+    ops/services.sh --email saya@contoh.id --wa 0812xxxxxxx  # ikut mengirim satu email dan satu WhatsApp percobaan
+
 | Isian | Akibat bila kosong |
 |---|---|
 | `WRITING_PROVIDER=claude`, `ANTHROPIC_API_KEY` | Guru menilai semua essay |
 | `SPEAKING_PROVIDER=azure`, `AZURE_SPEECH_*` | Guru menilai semua rekaman |
 | `WHATSAPP_*` | Pemberitahuan hanya di aplikasi dan email |
+
+Yang perlu disiapkan di masing-masing layanan:
+
+- **Email**: alamat server, port, user, dan password SMTP. Port 587 dan 465 didukung, sertifikat servernya harus sah. Pasang SPF dan DKIM di DNS supaya
+  tidak masuk spam.
+- **WhatsApp**: akun Meta Business terverifikasi, satu nomor khusus, token permanen (System User), dan template `etale_notifikasi` kategori *Utility*
+  dalam bahasa Indonesia (`id`) **dan** Inggris (`en`). Isi templatenya: `Pemberitahuan E-TALE: {{1}}. {{2}} Buka E-TALE untuk melihatnya.`
+  dan `E-TALE notification: {{1}}. {{2}} Open E-TALE to see it.`
+- **Nilai essay**: `ANTHROPIC_API_KEY` dari console.anthropic.com dengan batas belanja bulanan.
+- **Nilai suara**: sumber daya Azure Speech, isi `AZURE_SPEECH_ENDPOINT` (`https://NAMA.cognitiveservices.azure.com`) dan kuncinya. Bagian kosakata,
+  tata bahasa, dan isi dinilai Claude dari transkripnya, jadi `ANTHROPIC_API_KEY` juga wajib.
 
 Essay dikirim ke Claude (`claude-opus-5-6`) dengan pengalihan otomatis ke model lain bila permintaan ditolak. Model ini mewajibkan penyimpanan data 30 hari
 di Anthropic. Yang dikirim hanya soal, rubric, dan jawaban, dan hanya untuk siswa yang orang tuanya menyetujui teks izin versi 2.

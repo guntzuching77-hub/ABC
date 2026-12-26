@@ -215,7 +215,7 @@ export function OrgScreen({ kind }: { kind: "schools" | "foundations" }) {
         <div className="card">
           <h2>{t("schoolsOf")} {viewing.of.name} ({viewing.schools.length})</h2>
           {viewing.schools.length === 0 ? <p className="muted">{t("noSchoolsYet")}</p> : (
-            <div className="scroll">
+            <div className="scroll" tabIndex={0} role="region" aria-label={t("tableArea")}>
               <table className="data">
                 <thead><tr><th>{t("h_code")}</th><th>{t("name")}</th><th>{t("p_level")}</th><th>{t("p_city")}</th><th>{t("h_status")}</th></tr></thead>
                 <tbody>
