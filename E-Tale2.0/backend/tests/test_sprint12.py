@@ -160,7 +160,9 @@ def test_failed_speaking_stays_pending(client, other, third, users, auto, monkey
     def broken(*_):
         raise OSError("layanan mati")
     monkeypatch.setattr(providers, "speaking", broken)
-    for _ in range(3):
+    work()
+    assert (rows(row)[0].status, rows(row)[0].tries) == ("queued", 1)  # gangguan sebentar: dicoba lagi di putaran berikutnya
+    for _ in range(2):
         work()
     assert rows(row)[0].status == "failed" and rows(row)[0].error == "OSError"
     assert ok(third.get(f"/attempts/{row}/review"))["scores"]["speaking"] == {"score": None, "pending": 1}
