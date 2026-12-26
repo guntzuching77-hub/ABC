@@ -44,11 +44,20 @@ services:
       - |
         sleep 30
         while true; do
+          # Tunggu database siap (setelah restart PC database bisa belum menerima koneksi).
+          until pg_isready -q; do sleep 10; done
           f=/backups/etale-$$(date +%Y%m%d-%H%M%S).dump
-          pg_dump -Fc -f $$f.tmp && mv $$f.tmp $$f && echo "backup: $$f" || echo "backup GAGAL"
-          if [ -d /data/media ]; then mkdir -p /backups/media && cp -ru /data/media/. /backups/media/ && echo "backup media" || echo "backup media GAGAL"; fi
-          find /backups -name 'etale-*.dump' -mtime +14 -delete
-          sleep 86400
+          if pg_dump -Fc -f $$f.tmp && mv $$f.tmp $$f; then
+            echo "backup: $$f"
+            if [ -d /data/media ]; then mkdir -p /backups/media && cp -ru /data/media/. /backups/media/ && echo "backup media" || echo "backup media GAGAL"; fi
+            find /backups -name 'etale-*.dump' -mtime +14 -delete
+            sleep 86400
+          else
+            # Gagal: coba lagi 15 menit kemudian, jangan tunggu 24 jam.
+            rm -f $$f.tmp
+            echo "backup GAGAL, coba lagi 15 menit"
+            sleep 900
+          fi
         done
   web:
     build: ./frontend
