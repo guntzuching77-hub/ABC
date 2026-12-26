@@ -1,6 +1,6 @@
 # REL-01: server produksi. Jalankan lewat ops/deploy.sh, bukan langsung.
 # Hanya Caddy yang terbuka ke internet. Isi rahasia ada di .env.production (contohnya: ops/env.production.example).
-name: etale
+name: etale-server  # beda dari trial di laptop, supaya tidak pernah memakai database yang sama
 x-log: &log
   logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
   restart: unless-stopped
